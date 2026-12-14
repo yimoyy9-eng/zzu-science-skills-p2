@@ -1,0 +1,126 @@
+{
+  "required_links": [
+    [
+      [
+        "n0",
+        "R"
+      ],
+      [
+        "n1",
+        "L"
+      ]
+    ],
+    [
+      [
+        "n1",
+        "R"
+      ],
+      [
+        "n2",
+        "L"
+      ]
+    ]
+  ],
+  "size": [
+    802,
+    240
+  ],
+  "title": "Synthetic example",
+  "regions": [
+    {
+      "id": "scope",
+      "label": "Synthetic example",
+      "box": [
+        12,
+        15,
+        778,
+        208
+      ],
+      "fill": "#f8fafc",
+      "stroke": "#c6d4df",
+      "source": "demo"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "n0",
+      "box": [
+        42,
+        102,
+        178,
+        78
+      ],
+      "label": "01  Source",
+      "source": "demo item 0",
+      "shape": "box",
+      "fill": "#ecf2f7",
+      "parent": "scope"
+    },
+    {
+      "id": "n1",
+      "box": [
+        312,
+        102,
+        178,
+        78
+      ],
+      "label": "02  Meter",
+      "source": "demo item 1",
+      "shape": "box",
+      "fill": "#dcf2ee",
+      "parent": "scope"
+    },
+    {
+      "id": "n2",
+      "box": [
+        582,
+        102,
+        178,
+        78
+      ],
+      "label": "03  Display",
+      "source": "demo item 2",
+      "shape": "box",
+      "fill": "#faeed8",
+      "parent": "scope"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "start": [
+        "n0",
+        "R"
+      ],
+      "end": [
+        "n1",
+        "L"
+      ],
+      "kind": "flow",
+      "source": "demo link 0",
+      "label": "signal",
+      "at": [
+        266,
+        128
+      ]
+    },
+    {
+      "id": "e1",
+      "start": [
+        "n1",
+        "R"
+      ],
+      "end": [
+        "n2",
+        "L"
+      ],
+      "kind": "flow",
+      "source": "demo link 1",
+      "label": "data",
+      "at": [
+        536,
+        128
+      ]
+    }
+  ]
+}

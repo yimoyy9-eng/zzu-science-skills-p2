@@ -1,0 +1,52 @@
+{
+  "base": "start.pptx",
+  "audience": "lab group",
+  "count": 2,
+  "seconds": 35,
+  "mode": "edit",
+  "pages": [
+    {
+      "page": 1,
+      "claim": "Convert V to mV",
+      "source": "Synthetic erratum 1",
+      "seconds": 12,
+      "replace": [
+        {
+          "id": 2,
+          "before": "Signal (V)",
+          "after": "Signal (mV)"
+        },
+        {
+          "id": 3,
+          "before": "A = 4, B = 3",
+          "after": "A = 4000, B = 3000"
+        }
+      ],
+      "conversions": [
+        {
+          "factor": 1000,
+          "old": [
+            4,
+            3
+          ],
+          "new": [
+            4000,
+            3000
+          ],
+          "source": "V to mV",
+          "checked": [
+            "title",
+            "body",
+            "notes"
+          ]
+        }
+      ]
+    },
+    {
+      "page": 2,
+      "seconds": 12,
+      "source": "Synthetic page 2",
+      "claim": "Scope unchanged"
+    }
+  ]
+}

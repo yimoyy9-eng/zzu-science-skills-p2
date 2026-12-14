@@ -1,0 +1,74 @@
+"""python draw.py scene.json result.svg"""
+import json, math, re, sys
+from pathlib import Path
+from xml.etree.ElementTree import Element, SubElement, ElementTree
+
+def add(p,tag,**kw):
+    return SubElement(p,tag,{k.replace('_','-'):str(v) for k,v in kw.items()})
+
+def require(test, label):
+    if not test: raise ValueError(label)
+
+def render(s,out):
+    for e in s['edges']:
+        if e.get('uncertain'):
+            e['kind']='association'
+            e['label']=e.get('label','').rstrip(' ?')+' ?'
+            require('at' in e,'place uncertainty label')
+        if e.get('effect') in ('activate','inhibit','associate','bind','transport','modify'):
+            require(e['kind']==('association' if e.get('uncertain') else {'activate':'flow','inhibit':'inhibit','associate':'association','bind':'bind','transport':'flow','modify':'flow'}[e['effect']]),'effect mismatch')
+    w,h=s['size']
+    root=Element('svg',xmlns='http://www.w3.org/2000/svg',width=str(w),height=str(h),viewBox=f'0 0 {w} {h}')
+    add(root,'title').text=s['title']
+    add(root,'rect',width=w,height=h,fill='white')
+    ids={}
+    def group(o):
+        key=o['id']
+        require(re.fullmatch('[A-Za-z][A-Za-z0-9_-]*',key) and key not in ids and o['source'].strip(),key)
+        ids[key]=o
+        g=add(root,'g',id=key,data_source=o['source'])
+        add(g,'title').text=o['source']
+        return g
+    def caption(g,t,x,y,fs,anchor='middle'):
+        require(0<=x<=w and 0<=y<=h,'label outside canvas')
+        add(g,'text',x=x,y=y,font_size=fs,font_family=s.get('font','DejaVu Sans'),text_anchor=anchor,fill='#172e46').text=t
+    ports={}
+    for n in s.get('regions',[])+s['nodes']:
+        g=group(n)
+        x,y,a,b=n['box']
+        require(a>0 and b>0 and x>=0 and y>=0 and x+a<=w and y+b<=h,n['id']+' bounds')
+        u,v=x+a/2,y+b/2
+        ports[n['id']]={'L':(x,v),'R':(x+a,v),'T':(u,y),'B':(u,y+b)}
+        style=dict(stroke=n.get('stroke','#146d70'),stroke_width=2,fill=n.get('fill','#e0f4f1'))
+        shape=n.get('shape','box')
+        if shape=='oval': add(g,'ellipse',cx=u,cy=v,rx=a/2,ry=b/2,**style)
+        elif shape=='box': add(g,'rect',x=x,y=y,width=a,height=b,rx=n.get('radius',9),**style)
+        elif shape=='path': add(g,'path',d=n['d'],**style)
+        else: require(shape=='text',shape)
+        fs=n.get('fs',20)
+        lines=n['label'].split('\n')
+        if n in s.get('regions',[]): caption(g,n['label'],x+12,y+fs+6,fs,'start')
+        else:
+            for i,line in enumerate(lines): caption(g,line,u,v+fs*(.34+1.17*(i-(len(lines)-1)/2)),fs)
+    for e in s['edges']:
+        g=group(e)
+        color=e.get('stroke','#354862')
+        start,end=[ports[q][p] for q,p in (e['start'],e['end'])]
+        pts=[start,*e.get('via',[]),end]
+        require(all(0<=x<=w and 0<=y<=h for x,y in pts),'route outside')
+        kind=e['kind']
+        require(kind in ('flow','inhibit','bind','association','line'),kind)
+        line=add(g,'polyline',points=' '.join(f'{x},{y}' for x,y in pts),fill='none',stroke=color,stroke_width=3,stroke_linejoin='round')
+        if e.get('uncertain') or kind=='association': line.set('stroke-dasharray','7 5')
+        x,y=end
+        dx,dy=x-pts[-2][0],y-pts[-2][1]
+        require(math.hypot(dx,dy)>13,'short terminal segment')
+        turn=f'translate({x} {y}) rotate({math.degrees(math.atan2(dy,dx))})'
+        if kind=='flow': add(g,'path',d='M0 0 L-13 -6 L-13 6 Z',fill=color,transform=turn)
+        if kind=='inhibit': add(g,'path',d='M-2 -10 L-2 10',stroke=color,stroke_width=4,transform=turn)
+        if 'label' in e: caption(g,e['label'],*e['at'],e.get('fs',16))
+    ElementTree(root).write(out,encoding='utf-8',xml_declaration=True)
+    out.with_suffix('.map.json').write_text(json.dumps(ids,ensure_ascii=False,indent=2),encoding='utf8')
+
+if __name__=='__main__':
+    render(json.loads(Path(sys.argv[1]).read_text(encoding='utf-8-sig')),Path(sys.argv[2]))

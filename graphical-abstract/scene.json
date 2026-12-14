@@ -1,0 +1,150 @@
+{
+  "required_links": [],
+  "size": [
+    1072,
+    240
+  ],
+  "title": "Synthetic example",
+  "regions": [
+    {
+      "id": "scope",
+      "label": "Synthetic example",
+      "box": [
+        12,
+        15,
+        1048,
+        208
+      ],
+      "fill": "#f8fafc",
+      "stroke": "#c6d4df",
+      "source": "demo"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "n0",
+      "box": [
+        42,
+        102,
+        178,
+        78
+      ],
+      "label": "Question\nA vs B",
+      "source": "demo item 0",
+      "shape": "box",
+      "fill": "#ecf2f7",
+      "parent": "scope",
+      "role": "question"
+    },
+    {
+      "id": "n1",
+      "box": [
+        312,
+        102,
+        178,
+        78
+      ],
+      "label": "Method\nPaired readings",
+      "source": "demo item 1",
+      "shape": "box",
+      "fill": "#dcf2ee",
+      "parent": "scope",
+      "role": "method"
+    },
+    {
+      "id": "n2",
+      "box": [
+        582,
+        102,
+        178,
+        78
+      ],
+      "label": "Evidence\nA 4 V   B 3 V",
+      "source": "demo item 2",
+      "shape": "box",
+      "fill": "#faeed8",
+      "parent": "scope",
+      "role": "evidence",
+      "bars": [
+        4,
+        3
+      ],
+      "labels": [
+        "A",
+        "B"
+      ],
+      "unit": "V"
+    },
+    {
+      "id": "n3",
+      "box": [
+        852,
+        102,
+        178,
+        78
+      ],
+      "label": "Scope\nA higher here",
+      "source": "demo item 3",
+      "shape": "box",
+      "fill": "#e4eef6",
+      "parent": "scope",
+      "role": "conclusion"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "start": [
+        "n0",
+        "R"
+      ],
+      "end": [
+        "n1",
+        "L"
+      ],
+      "kind": "line",
+      "source": "demo link 0",
+      "label": "1",
+      "at": [
+        266,
+        128
+      ]
+    },
+    {
+      "id": "e1",
+      "start": [
+        "n1",
+        "R"
+      ],
+      "end": [
+        "n2",
+        "L"
+      ],
+      "kind": "line",
+      "source": "demo link 1",
+      "label": "2",
+      "at": [
+        536,
+        128
+      ]
+    },
+    {
+      "id": "e2",
+      "start": [
+        "n2",
+        "R"
+      ],
+      "end": [
+        "n3",
+        "L"
+      ],
+      "kind": "line",
+      "source": "demo link 2",
+      "label": "3",
+      "at": [
+        806,
+        128
+      ]
+    }
+  ]
+}

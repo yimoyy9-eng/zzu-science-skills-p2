@@ -1,0 +1,60 @@
+{
+  "base": "template.pptx",
+  "audience": "lab group",
+  "count": 2,
+  "seconds": 35,
+  "mode": "transfer",
+  "pages": [
+    {
+      "claim": "Signal (V)",
+      "source": "Synthetic slide 1",
+      "seconds": 16,
+      "layout": 1,
+      "slots": {
+        "0": {
+          "page": 1,
+          "id": 2
+        },
+        "1": {
+          "page": 1,
+          "id": 3
+        }
+      },
+      "notes": "Read the original slide and verify units.",
+      "assets": [
+        {
+          "origin": [
+            1,
+            4
+          ],
+          "unit": "V",
+          "source": "Synthetic chart 1",
+          "box": [
+            4.5,
+            2.5,
+            4.8,
+            3.2
+          ]
+        }
+      ]
+    },
+    {
+      "claim": "Scope",
+      "source": "Synthetic slide 2",
+      "seconds": 14,
+      "layout": 1,
+      "slots": {
+        "0": {
+          "page": 2,
+          "id": 2
+        },
+        "1": {
+          "page": 2,
+          "id": 3
+        }
+      },
+      "notes": "Read the original slide and verify units."
+    }
+  ],
+  "source_deck": "start.pptx"
+}

@@ -1,0 +1,107 @@
+{
+  "required_links": [],
+  "size": [
+    802,
+    240
+  ],
+  "title": "Synthetic example",
+  "regions": [
+    {
+      "id": "scope",
+      "label": "Synthetic example",
+      "box": [
+        12,
+        15,
+        778,
+        208
+      ],
+      "fill": "#f8fafc",
+      "stroke": "#c6d4df",
+      "source": "demo"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "n0",
+      "box": [
+        42,
+        102,
+        178,
+        78
+      ],
+      "label": "State A",
+      "source": "demo item 0",
+      "shape": "oval",
+      "fill": "#ecf2f7",
+      "parent": "scope"
+    },
+    {
+      "id": "n1",
+      "box": [
+        312,
+        102,
+        178,
+        78
+      ],
+      "label": "State B",
+      "source": "demo item 1",
+      "shape": "oval",
+      "fill": "#dcf2ee",
+      "parent": "scope"
+    },
+    {
+      "id": "n2",
+      "box": [
+        582,
+        102,
+        178,
+        78
+      ],
+      "label": "State C",
+      "source": "demo item 2",
+      "shape": "oval",
+      "fill": "#faeed8",
+      "parent": "scope"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "start": [
+        "n0",
+        "R"
+      ],
+      "end": [
+        "n1",
+        "L"
+      ],
+      "kind": "inhibit",
+      "source": "demo link 0",
+      "label": "inhibits",
+      "at": [
+        266,
+        128
+      ],
+      "effect": "inhibit"
+    },
+    {
+      "id": "e1",
+      "start": [
+        "n1",
+        "R"
+      ],
+      "end": [
+        "n2",
+        "L"
+      ],
+      "kind": "association",
+      "source": "demo link 1",
+      "label": "assoc.",
+      "at": [
+        536,
+        128
+      ],
+      "effect": "associate"
+    }
+  ]
+}

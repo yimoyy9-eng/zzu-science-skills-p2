@@ -1,0 +1,50 @@
+{
+  "base": "template.pptx",
+  "audience": "lab group",
+  "count": 2,
+  "seconds": 35,
+  "mode": "new",
+  "pages": [
+    {
+      "claim": "Panel A compares two readings",
+      "source": "Synthetic table 1",
+      "seconds": 16,
+      "layout": 1,
+      "slots": {
+        "0": "Two readings under the same condition"
+      },
+      "notes": "Compare A with B. Is this reproducible?",
+      "assets": [
+        {
+          "slot": 1,
+          "source": "Synthetic table 1",
+          "chart": {
+            "kind": "bar",
+            "categories": [
+              "A",
+              "B"
+            ],
+            "series": {
+              "Signal": [
+                4,
+                3
+              ]
+            },
+            "unit": "V"
+          }
+        }
+      ]
+    },
+    {
+      "claim": "No uncertainty estimate",
+      "source": "Synthetic table 1, n=1 per group",
+      "seconds": 14,
+      "layout": 1,
+      "slots": {
+        "0": "One reading per group limits inference",
+        "1": "No estimate of variability"
+      },
+      "notes": "The values are descriptive. Replication is unknown."
+    }
+  ]
+}

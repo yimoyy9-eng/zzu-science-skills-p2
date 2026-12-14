@@ -1,0 +1,15 @@
+{
+  "kind": "line",
+  "inches": [
+    6,
+    3.6
+  ],
+  "dpi": 300,
+  "colors": {
+    "A": "#156d72",
+    "B": "#af4c22"
+  },
+  "xlabel": "Time (min)",
+  "ylabel": "Signal (mV)",
+  "error_type": "SD"
+}
