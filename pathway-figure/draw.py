@@ -15,7 +15,8 @@ def render(s,out):
             e['kind']='association'
             e['label']=e.get('label','').rstrip(' ?')+' ?'
             require('at' in e,'place uncertainty label')
-        if e.get('effect') in ('activate','inhibit','associate','bind','transport','modify'):
+        require(e.get('effect') in ('activate','inhibit','associate','bind','transport','modify'),'invalid effect')
+        if not e.get('uncertain'):
             require(e['kind']==('association' if e.get('uncertain') else {'activate':'flow','inhibit':'inhibit','associate':'association','bind':'bind','transport':'flow','modify':'flow'}[e['effect']]),'effect mismatch')
     w,h=s['size']
     root=Element('svg',xmlns='http://www.w3.org/2000/svg',width=str(w),height=str(h),viewBox=f'0 0 {w} {h}')

@@ -11,6 +11,8 @@ def patch(src,dest,changes):
         key=c['key']
         if key not in ['text','fill','stroke','stroke-width','font-size','transform','d','points','x','y']:
             raise ValueError(key)
+        if key not in ('text','d','points') and (tree.xpath('//*[local-name()="style"]') or tree.xpath('//processing-instruction("xml-stylesheet")')):
+            raise ValueError('stylesheet precedence: resolve CSS on a copy and verify rendering first')
         if key=='text':
             if ET.QName(node).localname not in ['text','tspan'] or len(node): raise ValueError('target a text leaf')
             old=node.text

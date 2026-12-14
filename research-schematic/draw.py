@@ -12,6 +12,7 @@ def require(test, label):
 def render(s,out):
     regions={r['id']:r['box'] for r in s.get('regions',[])}
     for n in s['nodes']:
+        if regions: require('parent' in n or n.get('outside_reason'),'declare parent or justify external node')
         if 'parent' in n:
             l,t,w0,h0=regions[n['parent']]
             x,y,a,b=n['box']

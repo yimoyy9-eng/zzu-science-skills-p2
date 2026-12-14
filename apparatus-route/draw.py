@@ -15,6 +15,7 @@ def render(s,out):
         linked.update((e['start'][0],e['end'][0]))
     for n in s['nodes']:
         require(n.get('standalone_reason') or n['id'] in linked,'isolated device '+n['id'])
+    require(s.get('required_links') or not s['edges'],'supply required_links from source')
     for route in s.get('required_links',[]):
         require(any([e['start'],e['end']]==route for e in s['edges']),'broken route')
     w,h=s['size']

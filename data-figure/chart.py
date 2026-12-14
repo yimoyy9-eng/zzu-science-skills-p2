@@ -17,6 +17,10 @@ def chart(csvfile,c,out):
     log={}
     mode=c['kind']
     if mode not in ('scatter','line','bar'): raise ValueError(mode)
+    if mode=='bar':
+        centers=sorted({float(r['x']) for rows in series.values() for _,r in rows})
+        if not math.isfinite(c['group_width']) or any(b-a+1e-12<c['group_width'] for a,b in zip(centers,centers[1:])):
+            raise ValueError('overlapping bar groups')
     for k,(name,rows) in enumerate(series.items()):
         color=c['colors'][name]
         xs,ys=[],[]

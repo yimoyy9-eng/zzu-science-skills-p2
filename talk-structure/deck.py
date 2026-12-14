@@ -58,7 +58,9 @@ def build(c,dest):
             p.part.drop_rel(sid.rId)
             p.slides._sldIdLst.remove(sid)
     pending={(i,s.shape_id) for i,page in enumerate(source.slides,1) for s in page.shapes if not (s.is_placeholder and s.has_text_frame and not s.text.strip())} if source is not None else set()
+    transferred=[]
     elapsed=c.get('reserve',0)
+    require(all(v.get('question','').strip() for v in c['pages']) and all(v.get('transition','').strip() for v in c['pages'][:-1]) and any(v.get('qa','').strip() for v in c['pages']),'incomplete talk plan')
     log=[]
     seen=set()
     for j,item in enumerate(c['pages'],1):
@@ -99,6 +101,7 @@ def build(c,dest):
             used.add(obj.shape_id)
             diff.append(dict(id=obj.shape_id,before=old,after=obj.text))
         for asset in item.get('assets',[]):
+            origin=None
             if 'slot' in asset:
                 ph=slide.placeholders[asset['slot']]
                 require(ph.shape_id not in used and not getattr(ph,'text',''),'occupied slot')
@@ -138,9 +141,18 @@ def build(c,dest):
                     for col,val in enumerate(row): obj.table.cell(r,col).text=str(val)
             else:
                 obj=slide.shapes.add_picture(asset['file'],x,y)
+                if origin is not None:
+                    obj.width,obj.height=origin.width,origin.height
+                    for prop in ('crop_left','crop_top','crop_right','crop_bottom'):
+                        setattr(obj,prop,getattr(origin,prop))
                 f=min(w/obj.width,h/obj.height)
                 obj.width,obj.height=round(obj.width*f),round(obj.height*f)
                 obj.left,obj.top=x+(w-obj.width)//2,y+(h-obj.height)//2
+            if origin is not None:
+                if origin.has_chart:
+                    for key in ('minimum_scale','maximum_scale','major_unit','minor_unit','reverse_order'):
+                        setattr(obj.chart.value_axis,key,getattr(origin.chart.value_axis,key))
+                transferred.append((num,obj.shape_id,origin))
             obj.name=asset['source']
             diff.append(dict(id=obj.shape_id,added=obj.name))
         require(item['source'].strip() and item['claim'].strip() and item['seconds']>0,'missing evidence or time')
@@ -159,6 +171,20 @@ def build(c,dest):
     verify=Presentation(dest)
     require(len(verify.slides)==c['count'],'reopen')
     dest.with_suffix('.notes.txt').write_text('\n\n'.join(f"{v['page']} [{v['start']}-{v['end']} s]\n{v['spoken']}" for v in log),encoding='utf8')
+    for num,ident,origin in transferred:
+        obj=by_id(verify.slides[num-1],ident)
+        if origin.has_chart:
+            for key in ('minimum_scale','maximum_scale','major_unit','minor_unit','reverse_order'):
+                require(getattr(obj.chart.value_axis,key)==getattr(origin.chart.value_axis,key),'changed chart axis')
+            require([list(s.values) for s in obj.chart.series]==[list(s.values) for s in origin.chart.series],'changed data')
+        if origin.shape_type==Type.PICTURE:
+            for prop in ('crop_left','crop_top','crop_right','crop_bottom'):
+                require(abs(getattr(obj,prop)-getattr(origin,prop))<1e-5,'changed crop')
+    for j,item in enumerate(c['pages']):
+        page=verify.slides[j]
+        for rule in item.get('conversions',[]):
+            require(rule.get('targets') and all(by_id(page,v['id']).text==v['text'] for v in rule['targets']),'converted object mismatch')
+        require(all(any(obj.name==key and (obj.has_chart or obj.has_table or obj.shape_type==Type.PICTURE) for obj in page.shapes) for key in item.get('required_assets',[])),'missing evidence object')
     report=dict(unmapped=sorted(pending),total_seconds=elapsed,mode=mode,base=str(ref),base_pages=original,audience=c['audience'],pages=log,unlisted=sorted(set(range(1,c['count']+1))-seen),actual=inventory(verify))
     dest.with_suffix('.map.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
 

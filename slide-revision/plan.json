@@ -24,6 +24,16 @@
       ],
       "conversions": [
         {
+          "targets": [
+            {
+              "id": 2,
+              "text": "Signal (mV)"
+            },
+            {
+              "id": 3,
+              "text": "A = 4000, B = 3000"
+            }
+          ],
           "factor": 1000,
           "old": [
             4,

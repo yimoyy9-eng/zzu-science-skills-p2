@@ -11,6 +11,8 @@ def require(test, label):
 
 def render(s,out):
     require({'question','method','evidence','conclusion'}<={n.get('role') for n in s['nodes']},'incomplete story')
+    for n in s['nodes']:
+        require(n['label'].strip(),'empty story content')
     w,h=s['size']
     root=Element('svg',xmlns='http://www.w3.org/2000/svg',width=str(w),height=str(h),viewBox=f'0 0 {w} {h}')
     add(root,'title').text=s['title']

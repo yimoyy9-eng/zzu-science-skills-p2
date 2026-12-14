@@ -16,5 +16,7 @@ if Path('plan.json').is_file() and __import__('json').loads(Path('plan.json').re
     data=CategoryChartData()
     data.categories=['A','B']
     data.add_series('Signal',[4,3])
-    p.slides[0].shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED,Inches(4.5),Inches(2.5),Inches(4.8),Inches(3.2),data)
+    frame=p.slides[0].shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED,Inches(4.5),Inches(2.5),Inches(4.8),Inches(3.2),data)
+    frame.chart.value_axis.minimum_scale=2
+    frame.chart.value_axis.maximum_scale=5
 p.save('start.pptx')

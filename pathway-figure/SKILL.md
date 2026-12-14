@@ -28,7 +28,7 @@ python vector.py result.svg 2
 
 按原物或原图决定视觉结构，不照搬示例方框。以 scene.json 为字段示例，size 为 px，box 为左上 x,y,宽,高，regions 在底层，nodes 支持 box/oval/text/path，path 的 d 用画布绝对坐标。每个 id 唯一，source 写实际定位。start/end 各为对象名和 L/R/T/B 端口。via 是折线转点列表，at 是标签基线。flow 箭头，inhibit 横杠，bind 和 line 无箭头，association 无向虚线，uncertain=true 用虚线。每条线配合图例和文字。复杂轮廓、比例尺、局部放大或原图特有符号直接编写分组 SVG，保留文本。
 
-编辑任务先复制真实源。对带 id 的 SVG 可用 python vector.py 原图.svg 修订.svg 修改.json，输入为 [{“id”:“目标ID”,“key”:“fill”,“before”:“#ffffff”,“after”:“#fffafa”,“source”:“工单位置”}]（写文件时用英文双引号）。改文字须以 text 或 tspan 叶节点为目标。无 id 先在副本标识并记录。检查 style 是否覆盖属性，逐项对比改前后渲染。不得把整张原图嵌入冒充可编辑图。栅格参考需重建对象并声明误差。
+编辑任务先复制真实源。对带 id 的 SVG 可用 python vector.py 原图.svg 修订.svg 修改.json，输入为 [{“id”:“目标ID”,“key”:“fill”,“before”:“#ffffff”,“after”:“#fffafa”,“source”:“工单位置”}]（写文件时用英文双引号）。改文字须以 text 或 tspan 叶节点为目标。无 id 先在副本标识并记录。内嵌样式表需先在副本解析为有效的局部样式，否则脚本会拒绝有冲突风险的修改。检查 style 是否覆盖属性，逐项对比改前后渲染。不得把整张原图嵌入冒充可编辑图。栅格参考需重建对象并声明误差。
 用 python vector.py 修订.svg 2 导出同名 PDF 和 PNG。按规定物理宽度及分辨率换算目标像素，倍率=目标宽像素/原画布像素。只渲染已核验无脚本、无外链的本地 SVG。查看实际 PNG 与 PDF 栅格化页面，检查留白、遮挡、字体与字形、折点、单位、图例和灰度可读性。用 fc-match、pdffonts 核字体，用 Pillow 查像素，区分像素倍率与 DPI 元数据。缺字换可用字体，嵌入失败或不满足指定色彩空间要明示。
 effect 明确 activate/inhibit/associate/bind/transport/modify。uncertain 为真时保守画无向虚线问号，方向假设单列文字，给出 at。
 

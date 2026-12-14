@@ -14,6 +14,9 @@
         "0": "Two readings under the same condition"
       },
       "notes": "Compare A with B. Is this reproducible?",
+      "required_assets": [
+        "Synthetic table 1"
+      ],
       "assets": [
         {
           "slot": 1,

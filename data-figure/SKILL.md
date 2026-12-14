@@ -27,7 +27,7 @@ python chart.py sample.csv style.json result.svg
 
 将源数据无损转换为 UTF-8 CSV，列 series,x,y,error,source 分别为组、数值横坐标、值、对称误差半长和原表定位。空值或 NA 留空断线，脚本不算统计量。style.json 定义 inches、dpi、单位轴名、颜色与 error_type。kind 为 scatter、line 或 bar，柱图另给 group_width 和可选 ticks 数值到类别名映射。多面板、非对称区间、热图等在工作副本使用对应 Matplotlib 原生接口，保留逐行 gid 和原始列定位。核对 SVG 中 row-N 与 map.json 的 plotted 坐标，行号从表头后第 2 行起算。
 
-编辑任务先复制真实源。对带 id 的 SVG 可用 python vector.py 原图.svg 修订.svg 修改.json，输入为 [{“id”:“目标ID”,“key”:“fill”,“before”:“#ffffff”,“after”:“#fffafa”,“source”:“工单位置”}]（写文件时用英文双引号）。改文字须以 text 或 tspan 叶节点为目标。无 id 先在副本标识并记录。检查 style 是否覆盖属性，逐项对比改前后渲染。不得把整张原图嵌入冒充可编辑图。栅格参考需重建对象并声明误差。
+编辑任务先复制真实源。对带 id 的 SVG 可用 python vector.py 原图.svg 修订.svg 修改.json，输入为 [{“id”:“目标ID”,“key”:“fill”,“before”:“#ffffff”,“after”:“#fffafa”,“source”:“工单位置”}]（写文件时用英文双引号）。改文字须以 text 或 tspan 叶节点为目标。无 id 先在副本标识并记录。内嵌样式表需先在副本解析为有效的局部样式，否则脚本会拒绝有冲突风险的修改。检查 style 是否覆盖属性，逐项对比改前后渲染。不得把整张原图嵌入冒充可编辑图。栅格参考需重建对象并声明误差。
 用 python vector.py 修订.svg 2 导出同名 PDF 和 PNG。按规定物理宽度及分辨率换算目标像素，倍率=目标宽像素/原画布像素。只渲染已核验无脚本、无外链的本地 SVG。查看实际 PNG 与 PDF 栅格化页面，检查留白、遮挡、字体与字形、折点、单位、图例和灰度可读性。用 fc-match、pdffonts 核字体，用 Pillow 查像素，区分像素倍率与 DPI 元数据。缺字换可用字体，嵌入失败或不满足指定色彩空间要明示。
 
 ## 交付与复核
