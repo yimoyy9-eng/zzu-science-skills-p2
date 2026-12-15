@@ -48,7 +48,9 @@
             "title",
             "body",
             "notes"
-          ]
+          ],
+          "from_unit": "V",
+          "to_unit": "mV"
         }
       ],
       "allowed_ids": [

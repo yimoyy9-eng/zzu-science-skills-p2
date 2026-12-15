@@ -10,6 +10,11 @@ def require(test, label):
     if not test: raise ValueError(label)
 
 def render(s,out):
+    require(not s.get('check_relations') or 'relations' in s,'missing relations')
+    if 'relations' in s:
+        from collections import Counter
+        drawn=Counter((e['start'][0],e['end'][0],e['kind']) for e in s['edges'])
+        require(drawn==Counter(map(tuple,s['relations'])),'directed source relations differ')
     regions={r['id']:r['box'] for r in s.get('regions',[])}
     for n in s['nodes']:
         if regions: require('parent' in n or n.get('outside_reason'),'declare parent or justify external node')
@@ -74,12 +79,19 @@ def render(s,out):
         start,end=[ports[q][p] for q,p in (e['start'],e['end'])]
         pts=[start,*e.get('via',[]),end]
         require(all(0<=x<=w and 0<=y<=h for x,y in pts),'route outside')
+        require(all(tuple(a)!=tuple(b) for a,b in zip(pts,pts[1:])),'duplicate route point')
         kind=e['kind']
         require(kind in ('flow','inhibit','bind','association','line'),kind)
         for n in s['nodes']:
-            if n['id'] in (e['start'][0],e['end'][0]) or e.get('crossing_reason'):continue
+            if n['id'] not in (e['start'][0],e['end'][0]) and e.get('crossings',{}).get(n['id'],'').strip():continue
             l,t,a,b=n['box']
             for (x0,y0),(x1,y1) in zip(pts,pts[1:]):
+                if n.get('shape') in ('oval','meter'):
+                    u0,v0=(x0-l)*2/a-1,(y0-t)*2/b-1
+                    du,dv=(x1-x0)*2/a,(y1-y0)*2/b
+                    k=min(1,max(0,-(u0*du+v0*dv)/(du*du+dv*dv)))
+                    require((u0+k*du)**2+(v0+k*dv)**2>=1-1e-9,'route crosses '+n['id'])
+                    continue
                 lo,hi=0,1
                 for p,delta,left,right in ((x0,x1-x0,l,l+a),(y0,y1-y0,t,t+b)):
                     if not delta:

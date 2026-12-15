@@ -4,7 +4,8 @@ import json,sys
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE
-import math
+import math,re,hashlib
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 
 def chart_data(c):
     data=CategoryChartData()
@@ -52,6 +53,26 @@ def assign(shape,text):
         paragraphs[0].runs[0].text=text
     else: shape.text_frame.text=text
 
+def template_link(slide):
+    layout=slide.slide_layout
+    master=layout.slide_master
+    theme=master.part.part_related_by(RT.THEME)
+    return dict(master=str(master.part.partname),layout=str(layout.part.partname),
+                layout_name=layout.name,master_sha256=hashlib.sha256(master.part.blob).hexdigest(),
+                layout_sha256=hashlib.sha256(layout.part.blob).hexdigest(),theme_sha256=hashlib.sha256(theme.blob).hexdigest(),
+                slots={s.placeholder_format.idx:str(s.placeholder_format.type) for s in layout.placeholders})
+
+def conversion(a,b,factor):
+    value=a*factor
+    return (math.isfinite(value) and math.isfinite(b) and (a==0)==(b==0)
+            and math.isclose(value,b,rel_tol=1e-9,abs_tol=0))
+
+def unit_pair(rule,factor):
+    if not any(k in rule for k in ('from_unit','to_unit')):return
+    units={'V':('V',1),'mV':('V',1e-3),'µV':('V',1e-6),'g/L':('g/L',1),'mg/L':('g/L',1e-3),'µg/L':('g/L',1e-6),'ng/L':('g/L',1e-9)}
+    a,b=(units.get(rule.get(k)) for k in ('from_unit','to_unit'))
+    require(a and b and a[0]==b[0] and math.isclose(a[1]/b[1],factor),'unit factor mismatch')
+
 def build(c,dest):
     ref=Path(c['base'])
     require(dest.resolve()!=ref.resolve(),'protect original')
@@ -84,9 +105,11 @@ def build(c,dest):
         else:
             require(num==j,'page order')
             slide=p.slides.add_slide(p.slide_masters[item.get('master',0)].slide_layouts[item['layout']])
+        link=template_link(slide)
         diff=[]
         for rule in item.get('conversions',[]):
-            require(rule['factor']>0 and len(rule['old'])==len(rule['new']) and rule['old'] and all(math.isclose(a*rule['factor'],b) for a,b in zip(rule['old'],rule['new'])),'unit conversion')
+            unit_pair(rule,rule['factor'])
+            require(rule['factor']>0 and len(rule['old'])==len(rule['new']) and rule['old'] and all(conversion(a,b,rule['factor']) for a,b in zip(rule['old'],rule['new'])),'unit conversion')
             require(rule['source'].strip() and rule['checked'],'check dependent objects')
         for change in item.get('chart_updates',[]):
             obj=by_id(slide,change['id'])
@@ -94,6 +117,22 @@ def build(c,dest):
             require(len(obj.chart.plots)==1,'single category chart required')
             actual=chart_values(obj.chart)
             if 'before_data' in change:require(actual==change['before_data'],'stale chart data')
+            if 'axis_factor' in change:
+                unit_pair(change,change['axis_factor'])
+                if 'to_unit' in change:
+                    require(change.get('unit')==change['to_unit'],'target unit mismatch')
+                    axis=obj.chart.value_axis
+                    if axis.has_title:require(axis.axis_title.text_frame.text.strip()==change['from_unit'],'source unit mismatch')
+                old=actual['series']
+                new=change['series']
+                require(list(map(str,actual['categories']))==list(map(str,change['categories'])) and
+                        [v['name'] for v in old]==list(new),'conversion changed series or category')
+                for row in old:
+                    values=new[row['name']]
+                    require(len(values)==len(row['values']) and all(
+                        (a is None and b is None) or (a is not None and b is not None and
+                         conversion(a,b,change['axis_factor']))
+                        for a,b in zip(row['values'],values)),'inconsistent chart conversion')
             obj.chart.replace_data(chart_data(change))
             axis=obj.chart.value_axis
             if 'axis_factor' in change:
@@ -129,6 +168,7 @@ def build(c,dest):
             else: assign(obj,op['after'])
             diff.append(dict(id=obj.shape_id,before=op['before'],after=obj.text))
         used=set()
+        reserved=set()
         for key,value in item.get('slots',{}).items():
             obj=slide.placeholders[int(key)]
             if isinstance(value,dict):
@@ -140,14 +180,19 @@ def build(c,dest):
             used.add(obj.shape_id)
             diff.append(dict(id=obj.shape_id,before=old,after=obj.text))
         for asset in item.get('assets',[]):
+            asset=dict(asset)
             origin=None
             if 'slot' in asset:
+                require(asset['slot'] not in reserved,'occupied slot')
+                reserved.add(asset['slot'])
                 ph=slide.placeholders[asset['slot']]
                 require(ph.shape_id not in used and not getattr(ph,'text',''),'occupied slot')
+                used.add(ph.shape_id)
                 x,y,w,h=ph.left,ph.top,ph.width,ph.height
             else: x,y,w,h=map(Inches,asset['box'])
             require(x>=0 and y>=0 and min(w,h)>0 and x+w<=p.slide_width+1 and y+h<=p.slide_height+1,'out of bounds')
             if 'origin' in asset:
+                require(not any(k in asset for k in ('file','chart','table')),'ambiguous origin')
                 page,ident=asset['origin']
                 require(source is not None and 1<=page<=len(source.slides),'source object')
                 origin=by_id(source.slides[page-1],ident)
@@ -192,8 +237,11 @@ def build(c,dest):
                     for key in ('minimum_scale','maximum_scale','major_unit','minor_unit','reverse_order'):
                         setattr(obj.chart.value_axis,key,getattr(origin.chart.value_axis,key))
                 transferred.append((num,obj.shape_id,origin))
+            if 'slot' in asset and mode!='edit':
+                # Reuse template geometry; retain native text placeholders elsewhere.
+                ph._element.getparent().remove(ph._element)
             obj.name=asset['source']
-            diff.append(dict(id=obj.shape_id,added=obj.name))
+            diff.append(dict(id=obj.shape_id,added=obj.name,origin=asset.get('origin'),slot=asset.get('slot'),box=[int(x),int(y),int(w),int(h)]))
         require(item['source'].strip() and item['claim'].strip() and item['seconds']>0,'missing evidence or time')
         if 'notes' in item:
             require(item['notes'].strip(),'empty speaker notes')
@@ -205,7 +253,7 @@ def build(c,dest):
         if mode!='edit' or 'notes' in item or c.get('require_notes'):
             require(actual_notes.strip(),'empty speaker notes')
         elapsed+=item['seconds']
-        log.append(dict(page=num,start=elapsed-item['seconds'],end=elapsed,spoken=actual_notes,layout=slide.slide_layout.name,changes=diff,plan=item))
+        log.append(dict(page=num,start=elapsed-item['seconds'],end=elapsed,spoken=actual_notes,template=link,layout=slide.slide_layout.name,changes=diff,plan=item))
     require(len(seen)==c['count'],'include unchanged slides in timing')
     require(len(p.slides)==c['count'] and elapsed<=c['seconds'],'page or time budget')
     p.save(dest)
@@ -224,6 +272,10 @@ def build(c,dest):
                 require(abs(getattr(obj,prop)-getattr(origin,prop))<1e-5,'changed crop')
     for j,item in enumerate(c['pages']):
         page=verify.slides[j]
+        require(template_link(page)==log[j]['template'],'master, layout or theme changed')
+        for key,value in item.get('slots',{}).items():
+            expected=by_id(source.slides[value['page']-1],value['id']).text if isinstance(value,dict) else value
+            require(page.placeholders[int(key)].text==expected,'slot text changed')
         require((page.notes_slide.notes_text_frame.text if page.has_notes_slide else '')==log[j]['spoken'],'notes did not persist')
         for op in item.get('cells',[]):
             require(by_id(page,op['id']).table.cell(op['row'],op['col']).text==op['after'],'cell mismatch')
@@ -258,6 +310,9 @@ def build(c,dest):
             log[j]['unchanged_ids']=unchanged
             if 'allowed_ids' in item:require(touched<=set(item['allowed_ids']),'edit outside scope')
             for op in item.get('replace',[]):
+                if 'run' in op:
+                    a,b=op['run']
+                    require(by_id(page,op['id']).text_frame.paragraphs[a].runs[b].text==op['after'],'run mismatch')
                 if 'run' not in op: require(by_id(page,op['id']).text==op['after'],'replacement mismatch')
         for rule in item.get('conversions',[]):
             require(rule.get('targets') and all(by_id(page,v['id']).text==v['text'] for v in rule['targets']),'converted object mismatch')
@@ -268,8 +323,10 @@ def build(c,dest):
     for entry,actual in zip(log,report['actual']['pages']):
         if not entry['spoken'].strip():report['review'].append([entry['page'],'no original notes'])
         if 'notes' in entry['plan']:
-            text=entry['plan']['notes']
-            duration=len([v for v in text if '\u4e00'<=v<='\u9fff'])/3.6+sum(w.isascii() for w in text.split())/2.1
+            text=' '.join(entry['plan'].get(k,'') for k in ('notes','transition'))
+            cjk=len(re.findall(r'[\u3400-\u9fff]',text))
+            words=len(re.findall(r"[A-Za-z0-9]+(?:[.'-][A-Za-z0-9]+)*",text))
+            duration=cjk/3.6+words/2.1+entry['plan'].get('pause_seconds',0)
             entry['estimated_speech_seconds']=round(duration,1)
             if duration>entry['plan']['seconds']:report['review'].append([entry['page'],'rehearse and shorten'])
         for obj in actual['objects']:

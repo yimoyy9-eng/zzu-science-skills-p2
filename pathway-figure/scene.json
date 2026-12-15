@@ -114,8 +114,8 @@
       "source": "demo link 1",
       "label": "transfer",
       "at": [
-        607,
-        121
+        651,
+        120
       ],
       "effect": "transport",
       "stroke": "#006b72"
@@ -154,5 +154,61 @@
     "inhibit": "inhibition",
     "transport": "transfer",
     "associate": "association"
+  },
+  "evidence": {
+    "e0": {
+      "locator": "demo link 0",
+      "relation": [
+        "n0",
+        "inhibit",
+        "n1"
+      ],
+      "certainty": "reported"
+    },
+    "e1": {
+      "locator": "demo link 1",
+      "relation": [
+        "n1",
+        "transport",
+        "n2"
+      ],
+      "certainty": "reported"
+    },
+    "e2": {
+      "locator": "demo panel C",
+      "relation": [
+        "n2",
+        "associate",
+        "n0"
+      ],
+      "certainty": "reported"
+    }
+  },
+  "check_evidence": true,
+  "entities": {
+    "n0": [
+      "A",
+      "State A",
+      "",
+      "scope",
+      "",
+      "demo item 0"
+    ],
+    "n1": [
+      "B",
+      "State B",
+      "",
+      "scope",
+      "",
+      "demo item 1"
+    ],
+    "n2": [
+      "B",
+      "State B",
+      "",
+      "zone2",
+      "",
+      "demo item 2"
+    ]
   }
 }

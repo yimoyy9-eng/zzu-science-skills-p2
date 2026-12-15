@@ -4,7 +4,8 @@ import json,sys
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE
-import math
+import math,re,hashlib
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 
 def chart_data(c):
     data=CategoryChartData()
@@ -52,6 +53,15 @@ def assign(shape,text):
         paragraphs[0].runs[0].text=text
     else: shape.text_frame.text=text
 
+def template_link(slide):
+    layout=slide.slide_layout
+    master=layout.slide_master
+    theme=master.part.part_related_by(RT.THEME)
+    return dict(master=str(master.part.partname),layout=str(layout.part.partname),
+                layout_name=layout.name,master_sha256=hashlib.sha256(master.part.blob).hexdigest(),
+                layout_sha256=hashlib.sha256(layout.part.blob).hexdigest(),theme_sha256=hashlib.sha256(theme.blob).hexdigest(),
+                slots={s.placeholder_format.idx:str(s.placeholder_format.type) for s in layout.placeholders})
+
 def build(c,dest):
     ref=Path(c['base'])
     require(dest.resolve()!=ref.resolve(),'protect original')
@@ -84,12 +94,20 @@ def build(c,dest):
         else:
             require(num==j,'page order')
             slide=p.slides.add_slide(p.slide_masters[item.get('master',0)].slide_layouts[item['layout']])
+        link=template_link(slide)
         diff=[]
         if item.get('required_assets') or item.get('panel'):
-            import re
             require(item.get('panel','').strip(),'missing panel')
             pat=r'(?<![A-Za-z0-9])'+re.escape(item['panel'])+r'(?![A-Za-z0-9])'
             require(all(re.search(pat,item[k]) for k in ('source','notes')),'panel reference mismatch')
+        for a in item.get('assets',[]):
+            if a.get('file'):
+                digest=hashlib.sha256(Path(a['file']).read_bytes()).hexdigest()
+                require(a.get('sha256',digest)==digest,'wrong panel image')
+                a['sha256']=digest
+            if a.get('panel'):
+                marker=r'(?<![A-Za-z0-9])'+re.escape(a['panel'])+r'(?![A-Za-z0-9])'
+                require(all(re.search(marker,txt) for txt in (a['source'],item['source'],item.get('notes',''))),'asset panel mismatch')
         for rule in item.get('conversions',[]):
             require(rule['factor']>0 and len(rule['old'])==len(rule['new']) and rule['old'] and all(math.isclose(a*rule['factor'],b) for a,b in zip(rule['old'],rule['new'])),'unit conversion')
             require(rule['source'].strip() and rule['checked'],'check dependent objects')
@@ -134,6 +152,7 @@ def build(c,dest):
             else: assign(obj,op['after'])
             diff.append(dict(id=obj.shape_id,before=op['before'],after=obj.text))
         used=set()
+        reserved=set()
         for key,value in item.get('slots',{}).items():
             obj=slide.placeholders[int(key)]
             if isinstance(value,dict):
@@ -145,14 +164,19 @@ def build(c,dest):
             used.add(obj.shape_id)
             diff.append(dict(id=obj.shape_id,before=old,after=obj.text))
         for asset in item.get('assets',[]):
+            asset=dict(asset)
             origin=None
             if 'slot' in asset:
+                require(asset['slot'] not in reserved,'occupied slot')
+                reserved.add(asset['slot'])
                 ph=slide.placeholders[asset['slot']]
                 require(ph.shape_id not in used and not getattr(ph,'text',''),'occupied slot')
+                used.add(ph.shape_id)
                 x,y,w,h=ph.left,ph.top,ph.width,ph.height
             else: x,y,w,h=map(Inches,asset['box'])
             require(x>=0 and y>=0 and min(w,h)>0 and x+w<=p.slide_width+1 and y+h<=p.slide_height+1,'out of bounds')
             if 'origin' in asset:
+                require(not any(k in asset for k in ('file','chart','table')),'ambiguous origin')
                 page,ident=asset['origin']
                 require(source is not None and 1<=page<=len(source.slides),'source object')
                 origin=by_id(source.slides[page-1],ident)
@@ -197,8 +221,11 @@ def build(c,dest):
                     for key in ('minimum_scale','maximum_scale','major_unit','minor_unit','reverse_order'):
                         setattr(obj.chart.value_axis,key,getattr(origin.chart.value_axis,key))
                 transferred.append((num,obj.shape_id,origin))
+            if 'slot' in asset and mode!='edit':
+                # Reuse template geometry; retain native text placeholders elsewhere.
+                ph._element.getparent().remove(ph._element)
             obj.name=asset['source']
-            diff.append(dict(id=obj.shape_id,added=obj.name))
+            diff.append(dict(id=obj.shape_id,added=obj.name,origin=asset.get('origin'),slot=asset.get('slot'),box=[int(x),int(y),int(w),int(h)]))
         require(item['source'].strip() and item['claim'].strip() and item['seconds']>0,'missing evidence or time')
         if 'notes' in item:
             require(item['notes'].strip(),'empty speaker notes')
@@ -210,7 +237,7 @@ def build(c,dest):
         if mode!='edit' or 'notes' in item or c.get('require_notes'):
             require(actual_notes.strip(),'empty speaker notes')
         elapsed+=item['seconds']
-        log.append(dict(page=num,start=elapsed-item['seconds'],end=elapsed,spoken=actual_notes,layout=slide.slide_layout.name,changes=diff,plan=item))
+        log.append(dict(page=num,start=elapsed-item['seconds'],end=elapsed,spoken=actual_notes,template=link,layout=slide.slide_layout.name,changes=diff,plan=item))
     require(len(seen)==c['count'],'include unchanged slides in timing')
     require(len(p.slides)==c['count'] and elapsed<=c['seconds'],'page or time budget')
     p.save(dest)
@@ -229,7 +256,16 @@ def build(c,dest):
                 require(abs(getattr(obj,prop)-getattr(origin,prop))<1e-5,'changed crop')
     for j,item in enumerate(c['pages']):
         page=verify.slides[j]
+        require(template_link(page)==log[j]['template'],'master, layout or theme changed')
+        for key,value in item.get('slots',{}).items():
+            expected=by_id(source.slides[value['page']-1],value['id']).text if isinstance(value,dict) else value
+            require(page.placeholders[int(key)].text==expected,'slot text changed')
         require((page.notes_slide.notes_text_frame.text if page.has_notes_slide else '')==log[j]['spoken'],'notes did not persist')
+        added=[d for d in log[j]['changes'] if 'added' in d]
+        for change,asset in zip(added,item.get('assets',[]),strict=True):
+            if asset.get('file'):
+                picture=by_id(page,change['id'])
+                require(hashlib.sha256(picture.image.blob).hexdigest()==asset['sha256'],'picture mismatch')
         for op in item.get('cells',[]):
             require(by_id(page,op['id']).table.cell(op['row'],op['col']).text==op['after'],'cell mismatch')
         for op in item.get('chart_updates',[]):
@@ -273,8 +309,10 @@ def build(c,dest):
     for entry,actual in zip(log,report['actual']['pages']):
         if not entry['spoken'].strip():report['review'].append([entry['page'],'no original notes'])
         if 'notes' in entry['plan']:
-            text=entry['plan']['notes']
-            duration=len([v for v in text if '\u4e00'<=v<='\u9fff'])/3.6+sum(w.isascii() for w in text.split())/2.1
+            text=' '.join(entry['plan'].get(k,'') for k in ('notes','transition'))
+            cjk=len(re.findall(r'[\u3400-\u9fff]',text))
+            words=len(re.findall(r"[A-Za-z0-9]+(?:[.'-][A-Za-z0-9]+)*",text))
+            duration=cjk/3.6+words/2.1+entry['plan'].get('pause_seconds',0)
             entry['estimated_speech_seconds']=round(duration,1)
             if duration>entry['plan']['seconds']:report['review'].append([entry['page'],'rehearse and shorten'])
         for obj in actual['objects']:

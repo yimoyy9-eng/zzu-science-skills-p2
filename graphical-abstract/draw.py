@@ -26,6 +26,11 @@ def render(s,out):
         if 'bars' in n:
             require(n['box'][2]>100 and len(n['bars'])*24+14<=n['box'][3] and all(math.isfinite(v) for v in n['bars']),'unreadable bar geometry')
             require('values_by_label' in n and dict(zip(n['labels'],n['bars']))==n['values_by_label'] and len(set(n['labels']))==len(n['labels']),'label and value mismatch')
+    for story in s.get('stories',[]):
+        roles={n['id']:n['role'] for n in s['nodes']}
+        require([roles.get(k) for k in story]==['question','method','evidence','conclusion'],'story order')
+        links={(e['start'][0],e['end'][0]) for e in s['edges'] if e['kind']=='line'}
+        require(all(pair in links for pair in zip(story,story[1:])),'disconnected evidence')
     w,h=s['size']
     root=Element('svg',xmlns='http://www.w3.org/2000/svg',width=str(w),height=str(h),viewBox=f'0 0 {w} {h}')
     add(root,'title').text=s['title']
@@ -78,8 +83,27 @@ def render(s,out):
         start,end=[ports[q][p] for q,p in (e['start'],e['end'])]
         pts=[start,*e.get('via',[]),end]
         require(all(0<=x<=w and 0<=y<=h for x,y in pts),'route outside')
+        require(all(tuple(a)!=tuple(b) for a,b in zip(pts,pts[1:])),'duplicate route point')
         kind=e['kind']
         require(kind in ('flow','inhibit','bind','association','line'),kind)
+        for n in s['nodes']:
+            if n['id'] not in (e['start'][0],e['end'][0]) and e.get('crossings',{}).get(n['id'],'').strip():continue
+            l,t,a,b=n['box']
+            for (x0,y0),(x1,y1) in zip(pts,pts[1:]):
+                if n.get('shape') in ('oval','meter'):
+                    u0,v0=(x0-l)*2/a-1,(y0-t)*2/b-1
+                    du,dv=(x1-x0)*2/a,(y1-y0)*2/b
+                    k=min(1,max(0,-(u0*du+v0*dv)/(du*du+dv*dv)))
+                    require((u0+k*du)**2+(v0+k*dv)**2>=1-1e-9,'route crosses '+n['id'])
+                    continue
+                lo,hi=0,1
+                for p,delta,left,right in ((x0,x1-x0,l,l+a),(y0,y1-y0,t,t+b)):
+                    if not delta:
+                        if not left<p<right:hi=-1
+                    else:
+                        near,far=sorted(((left-p)/delta,(right-p)/delta))
+                        lo,hi=max(near,lo),min(far,hi)
+                require(lo>=hi,'route crosses '+n['id'])
         line=add(g,'polyline',points=' '.join(f'{x},{y}' for x,y in pts),fill='none',stroke=color,stroke_width=3,stroke_linejoin='round')
         if e.get('dash'): line.set('stroke-dasharray',e['dash'])
         if e.get('uncertain') or kind=='association': line.set('stroke-dasharray','7 5')

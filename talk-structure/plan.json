@@ -6,7 +6,7 @@
   "mode": "new",
   "pages": [
     {
-      "claim": "Panel A compares two readings",
+      "claim": "The observed difference is 1 V",
       "source": "Synthetic table 1",
       "seconds": 20,
       "layout": 1,
@@ -14,9 +14,10 @@
         "0": "Two readings under the same condition",
         "1": "A    4 V\nB    3 V"
       },
-      "notes": "Which signal is larger? A exceeds B by 1 V. Can we generalize from these two readings?",
+      "notes": "A is 4 V and B is 3 V. The difference is 1 V.",
       "question": "Which signal is larger?",
-      "transition": "Can we generalize?"
+      "transition": "Can we generalize?",
+      "pause_seconds": 2
     },
     {
       "claim": "No uncertainty estimate",
@@ -27,7 +28,7 @@
         "0": "One reading per group limits inference",
         "1": "No estimate of variability"
       },
-      "notes": "No. With a single reading in each group we cannot estimate variability. A repeat study would be needed.",
+      "notes": "One reading per group cannot establish a trend or estimate variability.",
       "question": "Is this evidence of a trend?",
       "qa": "No. One observation per group. See table 1."
     }

@@ -45,6 +45,20 @@ def render(s,out):
     for e in s['edges']:
         require(e['kind']=='flow' or (e['kind']=='line' and e.get('undirected_reason')),'missing flow arrow')
         if 'media' in s: require(e.get('medium') in s['media'],'unknown medium')
+    for chain in s.get('routes',[]):
+        steps=chain['steps']
+        require(steps and chain['source'].strip(),'empty route')
+        by_id={e['id']:e for e in s['edges']}
+        require(all(k in by_id for k in steps),'unknown route step')
+        edges=[by_id[k] for k in steps]
+        require(edges[0]['start']==chain['start'] and edges[-1]['end']==chain['end'],'route terminals')
+        require(all(e['medium']==chain['medium'] and e['kind']=='flow' for e in edges),'route medium')
+        require(all(a['end'][0]==b['start'][0] for a,b in zip(edges,edges[1:])),'discontinuous route')
+        devices={v['id']:v for v in s['nodes']}
+        for a,b in zip(edges,edges[1:]):
+            device=devices[a['end'][0]]
+            if device.get('multi_channel') or 'channels' in device:
+                require([a['end'][1],b['start'][1],chain['medium']] in device.get('channels',[]),'unverified internal channel')
     w,h=s['size']
     root=Element('svg',xmlns='http://www.w3.org/2000/svg',width=str(w),height=str(h),viewBox=f'0 0 {w} {h}')
     add(root,'title').text=s['title']
@@ -102,8 +116,27 @@ def render(s,out):
         start,end=[ports[q][p] for q,p in (e['start'],e['end'])]
         pts=[start,*e.get('via',[]),end]
         require(all(0<=x<=w and 0<=y<=h for x,y in pts),'route outside')
+        require(all(tuple(a)!=tuple(b) for a,b in zip(pts,pts[1:])),'duplicate route point')
         kind=e['kind']
         require(kind in ('flow','inhibit','bind','association','line'),kind)
+        for n in s['nodes']:
+            if n['id'] not in (e['start'][0],e['end'][0]) and e.get('crossings',{}).get(n['id'],'').strip():continue
+            l,t,a,b=n['box']
+            for (x0,y0),(x1,y1) in zip(pts,pts[1:]):
+                if n.get('shape') in ('oval','meter'):
+                    u0,v0=(x0-l)*2/a-1,(y0-t)*2/b-1
+                    du,dv=(x1-x0)*2/a,(y1-y0)*2/b
+                    k=min(1,max(0,-(u0*du+v0*dv)/(du*du+dv*dv)))
+                    require((u0+k*du)**2+(v0+k*dv)**2>=1-1e-9,'route crosses '+n['id'])
+                    continue
+                lo,hi=0,1
+                for p,delta,left,right in ((x0,x1-x0,l,l+a),(y0,y1-y0,t,t+b)):
+                    if not delta:
+                        if not left<p<right:hi=-1
+                    else:
+                        near,far=sorted(((left-p)/delta,(right-p)/delta))
+                        lo,hi=max(near,lo),min(far,hi)
+                require(lo>=hi,'route crosses '+n['id'])
         line=add(g,'polyline',points=' '.join(f'{x},{y}' for x,y in pts),fill='none',stroke=color,stroke_width=3,stroke_linejoin='round')
         if pattern(e): line.set('stroke-dasharray',pattern(e))
         x,y=end

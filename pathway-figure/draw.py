@@ -18,6 +18,21 @@ def render(s,out):
         require(e.get('effect') in kinds,'invalid effect')
         require(e['kind']==kinds[e['effect']],'effect mismatch')
         if e.get('uncertain'): require('at' in e,'place uncertainty label')
+    if 'entities' in s or s.get('check_evidence'):
+        entities=s.get('entities',{})
+        require(set(entities)=={n['id'] for n in s['nodes']},'entity coverage')
+        for n in s['nodes']:
+            require(entities[n['id']]==[n.get(k,'') for k in ('entity','label','state','parent','condition','source')],'entity mismatch '+n['id'])
+        require('evidence' in s,'edge evidence missing')
+    if 'evidence' in s:
+        records=s['evidence']
+        require(set(records)=={e['id'] for e in s['edges']},'unmatched evidence')
+        for e in s['edges']:
+            r=records[e['id']]
+            require(r['locator'].strip() and r['locator']==e['source'],'source mismatch '+e['id'])
+            require([e['start'][0],e['effect'],e['end'][0]]==r['relation'],'relation mismatch '+e['id'])
+            require(r['certainty'] in ('reported','hypothesis') and
+                    (r['certainty']=='hypothesis')==bool(e.get('uncertain')),'certainty mismatch '+e['id'])
     for k,n in enumerate(s['nodes']):
         x,y,a,b=n['box']
         for other in s['nodes'][:k]:
@@ -86,8 +101,27 @@ def render(s,out):
         start,end=[ports[q][p] for q,p in (e['start'],e['end'])]
         pts=[start,*e.get('via',[]),end]
         require(all(0<=x<=w and 0<=y<=h for x,y in pts),'route outside')
+        require(all(tuple(a)!=tuple(b) for a,b in zip(pts,pts[1:])),'duplicate route point')
         kind=e['kind']
         require(kind in ('flow','inhibit','bind','association','line'),kind)
+        for n in s['nodes']:
+            if n['id'] not in (e['start'][0],e['end'][0]) and e.get('crossings',{}).get(n['id'],'').strip():continue
+            l,t,a,b=n['box']
+            for (x0,y0),(x1,y1) in zip(pts,pts[1:]):
+                if n.get('shape') in ('oval','meter'):
+                    u0,v0=(x0-l)*2/a-1,(y0-t)*2/b-1
+                    du,dv=(x1-x0)*2/a,(y1-y0)*2/b
+                    k=min(1,max(0,-(u0*du+v0*dv)/(du*du+dv*dv)))
+                    require((u0+k*du)**2+(v0+k*dv)**2>=1-1e-9,'route crosses '+n['id'])
+                    continue
+                lo,hi=0,1
+                for p,delta,left,right in ((x0,x1-x0,l,l+a),(y0,y1-y0,t,t+b)):
+                    if not delta:
+                        if not left<p<right:hi=-1
+                    else:
+                        near,far=sorted(((left-p)/delta,(right-p)/delta))
+                        lo,hi=max(near,lo),min(far,hi)
+                require(lo>=hi,'route crosses '+n['id'])
         line=add(g,'polyline',points=' '.join(f'{x},{y}' for x,y in pts),fill='none',stroke=color,stroke_width=3,stroke_linejoin='round')
         if pattern(e): line.set('stroke-dasharray',pattern(e))
         x,y=end

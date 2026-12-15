@@ -6,12 +6,12 @@
   "mode": "new",
   "pages": [
     {
-      "claim": "Panel A compares two readings",
+      "claim": "A exceeds B by 1 V in these readings",
       "source": "Synthetic table 1",
       "seconds": 16,
       "layout": 1,
       "slots": {
-        "0": "Two readings under the same condition"
+        "0": "A exceeds B by 1 V in these readings"
       },
       "notes": "Synthetic table 1 shows 4 V for A and 3 V for B. One reading per group leaves the uncertainty unknown.",
       "required_assets": [
@@ -34,7 +34,8 @@
               ]
             },
             "unit": "V"
-          }
+          },
+          "panel": "table 1"
         }
       ],
       "panel": "table 1"
