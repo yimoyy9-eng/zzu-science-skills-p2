@@ -1,67 +1,82 @@
 {
   "required_links": [],
   "size": [
-    802,
-    240
+    980,
+    374
   ],
   "title": "Synthetic example",
   "regions": [
     {
       "id": "scope",
-      "label": "Synthetic example",
+      "label": "Compartment I",
       "box": [
-        12,
-        15,
-        778,
-        208
+        18,
+        18,
+        554,
+        262
       ],
       "fill": "#f8fafc",
       "stroke": "#c6d4df",
       "source": "demo"
+    },
+    {
+      "id": "zone2",
+      "label": "Compartment II",
+      "box": [
+        598,
+        18,
+        364,
+        262
+      ],
+      "source": "demo panel B",
+      "fill": "#f2f6fa"
     }
   ],
   "nodes": [
     {
       "id": "n0",
       "box": [
-        42,
-        102,
-        178,
-        78
+        45,
+        103,
+        144,
+        68
       ],
       "label": "State A",
       "source": "demo item 0",
       "shape": "oval",
       "fill": "#ecf2f7",
-      "parent": "scope"
+      "parent": "scope",
+      "entity": "A"
     },
     {
       "id": "n1",
       "box": [
-        312,
-        102,
-        178,
-        78
+        356,
+        103,
+        145,
+        68
       ],
       "label": "State B",
       "source": "demo item 1",
       "shape": "oval",
       "fill": "#dcf2ee",
-      "parent": "scope"
+      "parent": "scope",
+      "entity": "B"
     },
     {
       "id": "n2",
       "box": [
-        582,
-        102,
-        178,
-        78
+        711,
+        103,
+        145,
+        68
       ],
-      "label": "State C",
+      "label": "State B",
       "source": "demo item 2",
       "shape": "oval",
       "fill": "#faeed8",
-      "parent": "scope"
+      "parent": "zone2",
+      "entity": "B"
     }
   ],
   "edges": [
@@ -79,10 +94,11 @@
       "source": "demo link 0",
       "label": "inhibits",
       "at": [
-        266,
-        128
+        272,
+        122
       ],
-      "effect": "inhibit"
+      "effect": "inhibit",
+      "stroke": "#a6462d"
     },
     {
       "id": "e1",
@@ -94,14 +110,49 @@
         "n2",
         "L"
       ],
-      "kind": "association",
+      "kind": "flow",
       "source": "demo link 1",
-      "label": "assoc.",
+      "label": "transfer",
       "at": [
-        536,
-        128
+        607,
+        121
       ],
-      "effect": "associate"
+      "effect": "transport",
+      "stroke": "#006b72"
+    },
+    {
+      "id": "e2",
+      "start": [
+        "n2",
+        "B"
+      ],
+      "end": [
+        "n0",
+        "B"
+      ],
+      "via": [
+        [
+          783.5,
+          240
+        ],
+        [
+          117,
+          240
+        ]
+      ],
+      "effect": "associate",
+      "kind": "association",
+      "source": "demo panel C",
+      "label": "association",
+      "at": [
+        450,
+        225
+      ]
     }
-  ]
+  ],
+  "legend": {
+    "inhibit": "inhibition",
+    "transport": "transfer",
+    "associate": "association"
+  }
 }

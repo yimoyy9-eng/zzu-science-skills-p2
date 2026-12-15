@@ -5,6 +5,12 @@ description: 当需要论文转学术 PPT时使用。按指定听众与时长将
 
 # 论文转学术 PPT
 
+## 快速开始
+
+在 /app/work 运行 python /skills/weekly-skill/audit.py /input/case.json，先看原始字段、文件清单和输出约定。先检查真实源文件。案例中已有原稿且要求编辑时，须在副本上保留现有对象；新建脚本只适用于允许重建或从零创作的部分。示例字段仅是辅助工具的内部参数，需从本案材料生成，不得把它们强加给平台输入。时间不足时优先保存真实可编辑文件、预览和证据记录，再继续迭代。
+
+按"问题 → 证据 → 局限"规划页面。对每张关键结果页填 panel（如 Fig. 2b），与该页 source 和 notes 逐字匹配。此检查只绑定定位，必须对照原页和图注复查。将必保留的图表列入 required_assets，同时检查屏幕上的页内短引文。不要以讲稿中的引用替代图面证据。
+
 ## 接单与取证
 
 读取 /input/case.json、实际 task.md、工单和 output_contract，找到实际输入、附件、约束和环境清单，优先执行工单。只读输入，在 /app/work 保存版本。确认 case_id、尺寸/格式、目标、必保留内容、允许改动项和禁改项。先保存诚实的部分结果，再迭代。64 次请求与 900 秒内给最终渲染复核预留时间。
@@ -13,7 +19,7 @@ description: 当需要论文转学术 PPT时使用。按指定听众与时长将
 ## 本题处理顺序
 
 通读摘要、方法、结果、讨论及关键补充材料。列出研究缺口、设计与对照、主要结果和最大限制。按听众删除次要分析。先做核心证据页，再补问题页、方法桥接和结论，不按论文章节等比压缩。
-每页标题是一条能由本页支撑的判断。选原图具体分面，保留轴、图例、面板字母与必要对照，在页内放短引文。备注按“先看哪条轴、比较哪两组、差多少、不能推出什么、下页为什么必要”编写。对照页码与印刷页码，排查图号错位。末页回答首问并留下限制。
+每页标题是一条能由本页支撑的判断。选原图具体分面，保留轴、图例、面板字母与必要对照，在页内放短引文。备注按"先看哪条轴、比较哪两组、差多少、不能推出什么、下页为什么必要"编写。对照页码与印刷页码，排查图号错位。末页回答首问并留下限制。
 
 ## 操作与最小示例
 
@@ -27,8 +33,8 @@ python deck.py plan.json talk.pptx
 
 示例输出为 talk.pptx、talk.map.json，再按 SKILL.md 渲染 talk.pdf。实际运行替换为本案文件。
 
-运行 python deck.py 原稿.pptx 和 python deck.py 模板.pptx 查看尺寸、母版、版式、占位符 idx 与对象 id。读取真实 notes、图表数据和嵌入媒体，工具清单不代替原稿。建立 plan.json（见示例），base 指真实 PPTX，count 为目标页数，seconds 为可讲总秒数。new 和 transfer 保留模板母版，删除示例页后按顺序创建，保留固定页请改用副本定点编辑。master/layout 为从 0 开始的索引。slots 键为占位符 idx，值为正文或源页及对象 id。edit 使用原稿，page 从 1 开始，replace 按 id 与原文匹配，run 可选 [段序,文字段序] 均从 0 起。未传 notes 才保留原备注。每页填写 claim、seconds、source，讲稿放 notes。所有模式按顺序列全页，未改页只给页号、主张、来源和秒数。新建与迁移逐页给出非空 notes，question/transition/qa 会写入备注和独立 notes.txt。第 8 类内容组织任务须逐页填 question、非末页填 transition、至少一页填 qa。各证据页用 required_assets 列出必保留图表的 source 名称。单位换算在 conversions 声明 old/new 数组、factor、source、checked 和 targets（每项给出 id 与换算后完整 text），另逐项核对轴与正文。
-页级 assets 可传 [{"file":"panel.png","box":[1,2,6,3],"source":"Fig. 2b p.4"}]，box 用英寸，或 slot 指空占位区，等比居中放置独立对象。用 table 二维数组代替 file 可插入原生表格。图片从原文裁取，核对面板字母、图例、分辨率和使用范围。原生图使用 chart 替代 file，例如 {"chart":{"kind":"bar","categories":["A","B"],"series":{"Signal":[4,3]},"unit":"V"},"slot":1,"source":"示例表"}，支持 bar 和 line。编辑既有分类图时页内 chart_updates 给 id、before_names、categories、series、source，核对原类别和单位后使用。迁移每个 asset 指明 origin 为 [原页号,对象id]，原生簇状柱图或带标记折线图另填 unit，按系列迁移，图片从原媒体重新等比放置，表格按单元格重建。对照 map.json 的 unmapped 逐项查漏，残留对象将以部分成果退出。迁移后会复读数值轴范围、主次单位和图片裁切。复杂图表、合并单元格和外链需单独比对补齐。reserve 用秒计入总时长，时间轴按计划顺序累积。脚本只处理显式条目，不自动迁移未列对象或保留整框混合样式。未覆盖的公式、图表、分组和链接需在副本逐项补齐，回查文件内部关系。
+运行 python deck.py 原稿.pptx 和 python deck.py 模板.pptx 查看尺寸、母版、版式、占位符 idx 与对象 id。读取真实 notes、图表数据和嵌入媒体，工具清单不代替原稿。建立 plan.json（见示例），base 指真实 PPTX，count 为目标页数，seconds 为可讲总秒数。new 和 transfer 保留模板母版，删除示例页后按顺序创建，保留固定页请改用副本定点编辑。master/layout 为从 0 开始的索引。slots 键为占位符 idx，值为正文或源页及对象 id。edit 使用原稿，page 从 1 开始，replace 按 id 与原文匹配，run 可选 [段序,文字段序] 均从 0 起。未传 notes 才保留原备注。每页填写 claim、seconds、source，讲稿放 notes。所有模式按顺序列全页，未改页只给页号、主张、来源和秒数。新建与迁移逐页给出非空 notes，question/transition/qa 会写入备注和独立 notes.txt。各证据页用 required_assets 列出必保留图表的 source 名称。单位换算在 conversions 声明 old/new 数组、factor、source、checked 和 targets（每项给出 id 与换算后完整 text），另逐项核对轴与正文。
+页级 assets 可传 [{"file":"panel.png","box":[1,2,6,3],"source":"Fig. 2b p.4"}]，box 用英寸，或 slot 指空占位区，等比居中放置独立对象。用 table 二维数组代替 file 可插入原生表格。图片从原文裁取，核对面板字母、图例、分辨率和使用范围。原生图使用 chart 替代 file，例如 {"chart":{"kind":"bar","categories":["A","B"],"series":{"Signal":[4,3]},"unit":"V"},"slot":1,"source":"示例表"}，支持 bar 和 line。编辑既有分类图时页内 chart_updates 给 id、before_names、categories、series、source，单位换算需提供 axis_factor 和可选 number_format 同步固定轴与刻度，核对原类别和单位后使用。迁移每个 asset 指明 origin 为 [原页号,对象id]，原生簇状柱图或带标记折线图另填 unit，按系列迁移，图片从原媒体重新等比放置，表格按单元格重建。对照 map.json 的 unmapped 逐项查漏，残留对象将以部分成果退出。迁移后会复读数值轴范围、主次单位和图片裁切。复杂图表、合并单元格和外链需单独比对补齐。reserve 用秒计入总时长，时间轴按计划顺序累积。脚本只处理显式条目，不自动迁移未列对象或保留整框混合样式。未覆盖的公式、图表、分组和链接需在副本逐项补齐，回查文件内部关系。
 在新目录运行 soffice -env:UserInstallation=file:///app/work/lo_check --headless --convert-to pdf --outdir /app/output /app/output/talk.pptx，再用 pdftoppm -scale-to 1400 -png /app/output/talk.pdf /app/work/page。可使用提供的其他 Office 渲染器。逐页审视标题、字号、图注与页脚重叠、缺字和拉伸。PDF 页数与目标一致，核对真实模板、备注、时长、图号和每处数值。发生溢出先精简次要信息再换版式，重新渲染，禁止把字号缩至不可读。
 
 ## 交付与复核
@@ -36,3 +42,5 @@ python deck.py plan.json talk.pptx
 在 /app/output 先落地真实成品和可重跑的相对路径输入、必要脚本、依据映射和修改日志，再写 result.json。严格按原 output_contract 逐字段填值，保持类型和 case_id 原值。主结果指向存在的相对路径。记录状态、来源、限制、版本、工具和修改项，若字段封闭则把补充信息放独立日志。缺材料、证据不足、运行失败分别说明，附受影响部分和可继续操作。不可用的导出不列为成功。最后重新打开交付目录内的成品，逐一校验引用和文件路径，清除占位文案、无关样例和未使用素材。只报告实际检查，不预估得分。
 
 本题复核重点是 逐页核对图号、定量结论、备注和页码，听众能沿主线回到论文证据。
+
+执行 python /skills/weekly-skill/audit.py /input/case.json /app/output，查看 case_id、显式 required 列表、实际文件和哈希。脚本按本题常用成品组合预检，并检查顶层简单类型和常见交付字段路径。若实际工单允许其他格式，以工单为准并在工作副本调整检查。文件签名不保证渲染正确。用原 output_contract 再查嵌套字段、类型、文件引用和实际渲染，任何缺项需修正或按约定标为部分完成。

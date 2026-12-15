@@ -73,7 +73,11 @@
         "A",
         "B"
       ],
-      "unit": "V"
+      "unit": "V",
+      "values_by_label": {
+        "A": 4,
+        "B": 3
+      }
     },
     {
       "id": "n3",

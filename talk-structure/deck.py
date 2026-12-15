@@ -20,10 +20,18 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE as Type
 def require(ok,message):
     if not ok: raise ValueError(message)
 
+def chart_values(ch):
+    return dict(categories=[v.label for v in ch.plots[0].categories],series=[dict(name=v.name,values=list(v.values)) for v in ch.series])
+
 def describe(s):
     info=dict(id=s.shape_id,name=s.name,kind=str(s.shape_type),box=[round((v or 0)/914400,3) for v in (s.left,s.top,s.width,s.height)])
     if s.is_placeholder: info.update(idx=s.placeholder_format.idx,role=str(s.placeholder_format.type))
     if s.has_text_frame: info['text']=s.text
+    if s.has_chart:
+        try: info['chart']=chart_values(s.chart)
+        except (AttributeError,ValueError,TypeError):info['chart']='inspect unsupported plot manually'
+    if s.has_table: info['table']=[[c.text for c in row.cells] for row in s.table.rows]
+    if s.shape_type==Type.PICTURE: info['crop']=[s.crop_left,s.crop_top,s.crop_right,s.crop_bottom]
     if s.shape_type==Type.GROUP: info['children']=[describe(x) for x in s.shapes]
     return info
 
@@ -39,13 +47,18 @@ def by_id(slide,key):
 def assign(shape,text):
     require(shape.has_text_frame and isinstance(text,str),'non-text slot')
     # Preserve the placeholder and inherited paragraph styles.
-    shape.text_frame.text=text
+    paragraphs=shape.text_frame.paragraphs
+    if len(paragraphs)==1 and len(paragraphs[0].runs)==1 and '\n' not in text:
+        paragraphs[0].runs[0].text=text
+    else: shape.text_frame.text=text
 
 def build(c,dest):
     ref=Path(c['base'])
     require(dest.resolve()!=ref.resolve(),'protect original')
     p=Presentation(ref)
     original=len(p.slides)
+    before=Presentation(ref) if c['mode']=='edit' else None
+    require(c.get('reserve',0)>=0 and c['count']>0,'reserve or count')
     mode=c['mode']
     require(mode in ('edit','new','transfer'),'mode')
     source=None
@@ -61,6 +74,7 @@ def build(c,dest):
     transferred=[]
     elapsed=c.get('reserve',0)
     require(all(v.get('question','').strip() for v in c['pages']) and all(v.get('transition','').strip() for v in c['pages'][:-1]) and any(v.get('qa','').strip() for v in c['pages']),'incomplete talk plan')
+    require(len({v['claim'].strip().casefold() for v in c['pages']})==len(c['pages']),'duplicate slide claim')
     log=[]
     seen=set()
     for j,item in enumerate(c['pages'],1):
@@ -79,8 +93,35 @@ def build(c,dest):
         for change in item.get('chart_updates',[]):
             obj=by_id(slide,change['id'])
             require(obj.has_chart and [s.name for s in obj.chart.series]==change['before_names'],'chart target')
+            require(len(obj.chart.plots)==1,'single category chart required')
+            actual=chart_values(obj.chart)
+            if 'before_data' in change:require(actual==change['before_data'],'stale chart data')
             obj.chart.replace_data(chart_data(change))
+            axis=obj.chart.value_axis
+            if 'axis_factor' in change:
+                scale=change['axis_factor']
+                require(math.isfinite(scale) and scale>0,'invalid axis factor')
+                for k in ('minimum_scale','maximum_scale','major_unit','minor_unit'):
+                    value=getattr(axis,k)
+                    if value is not None:setattr(axis,k,value*scale)
+            if 'number_format' in change:axis.tick_labels.number_format=change['number_format']
+            for series in obj.chart.series:
+                for val in series.values:
+                    if val is not None:
+                        require((axis.minimum_scale is None or val>=axis.minimum_scale) and (axis.maximum_scale is None or val<=axis.maximum_scale),'value outside fixed axis')
+            if change.get('unit'):
+                obj.chart.value_axis.has_title=True
+                obj.chart.value_axis.axis_title.text_frame.text=change['unit']
             diff.append(dict(id=obj.shape_id,updated='series',source=change['source']))
+        for op in item.get('cells',[]):
+            obj=by_id(slide,op['id'])
+            require(obj.has_table and 0<=op['row']<len(obj.table.rows) and 0<=op['col']<len(obj.table.columns),'table target')
+            cell=obj.table.cell(op['row'],op['col'])
+            require(not cell.is_spanned and cell.text==op['before'],'stale table cell')
+            runs=cell.text_frame.paragraphs[0].runs
+            if len(cell.text_frame.paragraphs)==1 and len(runs)==1:runs[0].text=op['after']
+            else:cell.text=op['after']
+            diff.append(dict(id=op['id'],row=op['row'],col=op['col'],before=op['before'],after=cell.text))
         for op in item.get('replace',[]):
             obj=by_id(slide,op['id'])
             require(obj.text==op['before'],'stale text')
@@ -157,12 +198,14 @@ def build(c,dest):
             diff.append(dict(id=obj.shape_id,added=obj.name))
         require(item['source'].strip() and item['claim'].strip() and item['seconds']>0,'missing evidence or time')
         if 'notes' in item:
+            require(item['notes'].strip(),'empty speaker notes')
             notes=[item['notes']]
             for k in ('question','transition','qa'):
                 if item.get(k): notes.append(k+' — '+item[k])
             slide.notes_slide.notes_text_frame.text='\n'.join(notes+[item['source']])
-        actual_notes=slide.notes_slide.notes_text_frame.text
-        require(actual_notes.strip(),'empty speaker notes')
+        actual_notes=slide.notes_slide.notes_text_frame.text if slide.has_notes_slide else ''
+        if mode!='edit' or 'notes' in item or c.get('require_notes'):
+            require(actual_notes.strip(),'empty speaker notes')
         elapsed+=item['seconds']
         log.append(dict(page=num,start=elapsed-item['seconds'],end=elapsed,spoken=actual_notes,layout=slide.slide_layout.name,changes=diff,plan=item))
     require(len(seen)==c['count'],'include unchanged slides in timing')
@@ -176,16 +219,65 @@ def build(c,dest):
         if origin.has_chart:
             for key in ('minimum_scale','maximum_scale','major_unit','minor_unit','reverse_order'):
                 require(getattr(obj.chart.value_axis,key)==getattr(origin.chart.value_axis,key),'changed chart axis')
-            require([list(s.values) for s in obj.chart.series]==[list(s.values) for s in origin.chart.series],'changed data')
+            require(chart_values(obj.chart)==chart_values(origin.chart),'changed categories or series')
+        if origin.has_table: require(describe(origin)['table']==describe(obj)['table'],'table migration mismatch')
         if origin.shape_type==Type.PICTURE:
             for prop in ('crop_left','crop_top','crop_right','crop_bottom'):
                 require(abs(getattr(obj,prop)-getattr(origin,prop))<1e-5,'changed crop')
     for j,item in enumerate(c['pages']):
         page=verify.slides[j]
+        require((page.notes_slide.notes_text_frame.text if page.has_notes_slide else '')==log[j]['spoken'],'notes did not persist')
+        for op in item.get('cells',[]):
+            require(by_id(page,op['id']).table.cell(op['row'],op['col']).text==op['after'],'cell mismatch')
+        for op in item.get('chart_updates',[]):
+            ch=by_id(page,op['id']).chart
+            require(chart_values(ch)==dict(categories=list(map(str,op['categories'])),series=[dict(name=k,values=v) for k,v in op['series'].items()]),'chart series mismatch')
+            if 'axis_factor' in op and before is not None:
+                old_axis=by_id(before.slides[j],op['id']).chart.value_axis
+                for k in ('minimum_scale','maximum_scale','major_unit','minor_unit'):
+                    value=getattr(old_axis,k)
+                    if value is not None:require(math.isclose(getattr(ch.value_axis,k),value*op['axis_factor']),'axis scale mismatch')
+            if 'number_format' in op:require(ch.value_axis.tick_labels.number_format==op['number_format'],'tick format')
+            if op.get('unit'):require(ch.value_axis.axis_title.text_frame.text==op['unit'],'chart axis unit')
+        if before is not None:
+            prev=before.slides[j]
+            touched={v['id'] for v in log[j]['changes']}
+            if 'notes' not in item:
+                require((prev.notes_slide.notes_text_frame.text if prev.has_notes_slide else '')==log[j]['spoken'],'unexpected note change')
+            require(prev.slide_layout.part.partname==page.slide_layout.part.partname,'unexpected layout change')
+            unchanged=[]
+            for shape in prev.shapes:
+                if shape.shape_id not in touched:
+                    require(shape._element.xml==by_id(page,shape.shape_id)._element.xml,'unexpected shape change')
+                    target=by_id(page,shape.shape_id)
+                    if shape.has_chart:
+                        require(shape.chart.part.blob==target.chart.part.blob,'unexpected chart XML')
+                        def embedded(part):
+                            return sorted(r.target_part.blob for r in part.rels.values() if not r.is_external)
+                        require(embedded(shape.chart.part)==embedded(target.chart.part),'unexpected chart media')
+                    if shape.shape_type==Type.PICTURE:require(shape.image.blob==target.image.blob,'unexpected image')
+                    unchanged.append(shape.shape_id)
+            log[j]['unchanged_ids']=unchanged
+            if 'allowed_ids' in item:require(touched<=set(item['allowed_ids']),'edit outside scope')
+            for op in item.get('replace',[]):
+                if 'run' not in op: require(by_id(page,op['id']).text==op['after'],'replacement mismatch')
         for rule in item.get('conversions',[]):
             require(rule.get('targets') and all(by_id(page,v['id']).text==v['text'] for v in rule['targets']),'converted object mismatch')
         require(all(any(obj.name==key and (obj.has_chart or obj.has_table or obj.shape_type==Type.PICTURE) for obj in page.shapes) for key in item.get('required_assets',[])),'missing evidence object')
     report=dict(unmapped=sorted(pending),total_seconds=elapsed,mode=mode,base=str(ref),base_pages=original,audience=c['audience'],pages=log,unlisted=sorted(set(range(1,c['count']+1))-seen),actual=inventory(verify))
+    report['qa']=[dict(page=k+1,source=v['source'],answer=v['qa']) for k,v in enumerate(c['pages']) if v.get('qa')]
+    report['review']=[]
+    for entry,actual in zip(log,report['actual']['pages']):
+        if not entry['spoken'].strip():report['review'].append([entry['page'],'no original notes'])
+        if 'notes' in entry['plan']:
+            text=entry['plan']['notes']
+            duration=len([v for v in text if '\u4e00'<=v<='\u9fff'])/3.6+sum(w.isascii() for w in text.split())/2.1
+            entry['estimated_speech_seconds']=round(duration,1)
+            if duration>entry['plan']['seconds']:report['review'].append([entry['page'],'rehearse and shorten'])
+        for obj in actual['objects']:
+            x,y,w,h=obj['box']
+            if min(x,y)<-.01 or x+w>verify.slide_width/914400+.01 or y+h>verify.slide_height/914400+.01:
+                report['review'].append([entry['page'],obj['id'],'outside slide'])
     dest.with_suffix('.map.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
 
     require(not pending,'partial migration, see unmapped in map.json')

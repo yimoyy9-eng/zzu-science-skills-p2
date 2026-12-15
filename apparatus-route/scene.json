@@ -3,7 +3,7 @@
     [
       [
         "n0",
-        "R"
+        "sensor"
       ],
       [
         "n1",
@@ -19,22 +19,32 @@
         "n2",
         "L"
       ]
+    ],
+    [
+      [
+        "n2",
+        "B"
+      ],
+      [
+        "n0",
+        "return"
+      ]
     ]
   ],
   "size": [
-    802,
-    240
+    945,
+    372
   ],
   "title": "Synthetic example",
   "regions": [
     {
       "id": "scope",
-      "label": "Synthetic example",
+      "label": "Instrument signals   /   schematic, not to scale",
       "box": [
+        16,
         12,
-        15,
-        778,
-        208
+        912,
+        266
       ],
       "fill": "#f8fafc",
       "stroke": "#c6d4df",
@@ -45,40 +55,50 @@
     {
       "id": "n0",
       "box": [
-        42,
-        102,
-        178,
-        78
+        55,
+        81,
+        179,
+        140
       ],
-      "label": "01  Source",
+      "label": "01   Vessel",
       "source": "demo item 0",
-      "shape": "box",
+      "shape": "vessel",
       "fill": "#ecf2f7",
-      "parent": "scope"
+      "parent": "scope",
+      "ports": {
+        "sensor": [
+          "R",
+          0.35
+        ],
+        "return": [
+          "B",
+          0.5
+        ]
+      }
     },
     {
       "id": "n1",
       "box": [
-        312,
-        102,
-        178,
-        78
+        379,
+        80,
+        174,
+        100
       ],
-      "label": "02  Meter",
+      "label": "02   Meter",
       "source": "demo item 1",
-      "shape": "box",
+      "shape": "meter",
       "fill": "#dcf2ee",
       "parent": "scope"
     },
     {
       "id": "n2",
       "box": [
-        582,
-        102,
-        178,
-        78
+        698,
+        90,
+        176,
+        80
       ],
-      "label": "03  Display",
+      "label": "03   Display",
       "source": "demo item 2",
       "shape": "box",
       "fill": "#faeed8",
@@ -90,7 +110,7 @@
       "id": "e0",
       "start": [
         "n0",
-        "R"
+        "sensor"
       ],
       "end": [
         "n1",
@@ -98,11 +118,13 @@
       ],
       "kind": "flow",
       "source": "demo link 0",
-      "label": "signal",
+      "label": "reading",
       "at": [
-        266,
-        128
-      ]
+        306,
+        114
+      ],
+      "medium": "signal",
+      "stroke": "#006b72"
     },
     {
       "id": "e1",
@@ -118,9 +140,65 @@
       "source": "demo link 1",
       "label": "data",
       "at": [
-        536,
-        128
-      ]
+        625,
+        114
+      ],
+      "medium": "data",
+      "stroke": "#5c508b",
+      "dash": "8 5"
+    },
+    {
+      "id": "e2",
+      "start": [
+        "n2",
+        "B"
+      ],
+      "end": [
+        "n0",
+        "return"
+      ],
+      "via": [
+        [
+          786,
+          251
+        ],
+        [
+          144.5,
+          251
+        ]
+      ],
+      "kind": "flow",
+      "source": "demo route 3",
+      "medium": "data",
+      "label": "feedback",
+      "at": [
+        481,
+        236
+      ],
+      "stroke": "#5c508b",
+      "dash": "8 5"
     }
+  ],
+  "media": {
+    "signal": "sensor signal",
+    "data": "digital data"
+  },
+  "legend": {
+    "signal": "sensor signal",
+    "data": "digital data"
+  },
+  "link_types": [
+    [
+      "signal",
+      "flow"
+    ],
+    [
+      "data",
+      "flow"
+    ],
+    [
+      "data",
+      "flow"
+    ]
   ]
 }

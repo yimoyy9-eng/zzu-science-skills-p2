@@ -17,6 +17,21 @@ def render(s,out):
             l,t,w0,h0=regions[n['parent']]
             x,y,a,b=n['box']
             require(l<=x and t<=y and x+a<=l+w0 and y+b<=t+h0,'parent bounds: '+n['id'])
+    for k,n in enumerate(s['nodes']):
+        x,y,a,b=n['box']
+        for other in s['nodes'][:k]:
+            u,v,c,d=other['box']
+            if min(x+a,u+c)>max(x,u) and min(y+b,v+d)>max(y,v):
+                require(n.get('overlap_reason') or other.get('overlap_reason'),'overlap '+n['id']+' '+other['id'])
+    for e in s['edges']:
+        require(e['start']!=e['end'],'coincident endpoints')
+
+    for e in s['edges']:
+        for n in s['nodes']:
+            if n['id'] in (e['start'][0],e['end'][0]):continue
+            l,t,w0,h0=n['box']
+            for x,y in e.get('via',[]):
+                require(not (l<x<l+w0 and t<y<t+h0),'waypoint inside '+n['id'])
     w,h=s['size']
     root=Element('svg',xmlns='http://www.w3.org/2000/svg',width=str(w),height=str(h),viewBox=f'0 0 {w} {h}')
     add(root,'title').text=s['title']
@@ -31,7 +46,10 @@ def render(s,out):
         return g
     def caption(g,t,x,y,fs,anchor='middle'):
         require(0<=x<=w and 0<=y<=h,'label outside canvas')
-        add(g,'text',x=x,y=y,font_size=fs,font_family=s.get('font','DejaVu Sans'),text_anchor=anchor,fill='#172e46').text=t
+        key=g.get('id')+'-label-'+str(len(g))
+        require(key not in ids,'duplicate label id')
+        ids[key]=dict(source=g.get('data-source'),text=t,parent=g.get('id'))
+        add(g,'text',id=key,x=x,y=y,font_size=fs,font_family=s.get('font','DejaVu Sans'),text_anchor=anchor,fill='#172e46').text=t
     ports={}
     for n in s.get('regions',[])+s['nodes']:
         g=group(n)
@@ -58,7 +76,20 @@ def render(s,out):
         require(all(0<=x<=w and 0<=y<=h for x,y in pts),'route outside')
         kind=e['kind']
         require(kind in ('flow','inhibit','bind','association','line'),kind)
+        for n in s['nodes']:
+            if n['id'] in (e['start'][0],e['end'][0]) or e.get('crossing_reason'):continue
+            l,t,a,b=n['box']
+            for (x0,y0),(x1,y1) in zip(pts,pts[1:]):
+                lo,hi=0,1
+                for p,delta,left,right in ((x0,x1-x0,l,l+a),(y0,y1-y0,t,t+b)):
+                    if not delta:
+                        if not left<p<right:hi=-1
+                    else:
+                        near,far=sorted(((left-p)/delta,(right-p)/delta))
+                        lo,hi=max(near,lo),min(far,hi)
+                require(lo>=hi,'route crosses '+n['id'])
         line=add(g,'polyline',points=' '.join(f'{x},{y}' for x,y in pts),fill='none',stroke=color,stroke_width=3,stroke_linejoin='round')
+        if e.get('dash'): line.set('stroke-dasharray',e['dash'])
         if e.get('uncertain') or kind=='association': line.set('stroke-dasharray','7 5')
         x,y=end
         dx,dy=x-pts[-2][0],y-pts[-2][1]

@@ -9,6 +9,9 @@ def add(p,tag,**kw):
 def require(test, label):
     if not test: raise ValueError(label)
 
+def pattern(e):
+    return e.get('dash') or ('7 5' if e.get('uncertain') or e['kind']=='association' else '')
+
 def render(s,out):
     linked=set()
     for e in s['edges']:
@@ -18,6 +21,30 @@ def render(s,out):
     require(s.get('required_links') or not s['edges'],'supply required_links from source')
     for route in s.get('required_links',[]):
         require(any([e['start'],e['end']]==route for e in s['edges']),'broken route')
+    for k,n in enumerate(s['nodes']):
+        x,y,a,b=n['box']
+        for other in s['nodes'][:k]:
+            u,v,c,d=other['box']
+            if min(x+a,u+c)>max(x,u) and min(y+b,v+d)>max(y,v):
+                require(n.get('overlap_reason') or other.get('overlap_reason'),'overlap '+n['id']+' '+other['id'])
+    for e in s['edges']:
+        require(e['start']!=e['end'],'coincident endpoints')
+
+    from collections import Counter
+    actual=Counter((tuple(e['start']),tuple(e['end'])) for e in s['edges'])
+    expected=Counter((tuple(a),tuple(b)) for a,b in s.get('required_links',[]))
+    require(actual==expected,'unexpected or duplicate connection')
+    rules=s.get('link_types',[])
+    require(len(rules)==len(s.get('required_links',[])),'missing independent flow types')
+    typed=Counter((tuple(a),tuple(b),medium,kind) for (a,b),(medium,kind) in zip(s['required_links'],rules))
+    require(typed==Counter((tuple(e['start']),tuple(e['end']),e.get('medium'),e['kind']) for e in s['edges']),'flow type mismatch')
+    for n in s['nodes']:
+        if n.get('ports'):
+            for port,(side,pos) in n['ports'].items():
+                require(side in ('L','R','T','B') and 0<=pos<=1,'invalid named port')
+    for e in s['edges']:
+        require(e['kind']=='flow' or (e['kind']=='line' and e.get('undirected_reason')),'missing flow arrow')
+        if 'media' in s: require(e.get('medium') in s['media'],'unknown medium')
     w,h=s['size']
     root=Element('svg',xmlns='http://www.w3.org/2000/svg',width=str(w),height=str(h),viewBox=f'0 0 {w} {h}')
     add(root,'title').text=s['title']
@@ -32,7 +59,10 @@ def render(s,out):
         return g
     def caption(g,t,x,y,fs,anchor='middle'):
         require(0<=x<=w and 0<=y<=h,'label outside canvas')
-        add(g,'text',x=x,y=y,font_size=fs,font_family=s.get('font','DejaVu Sans'),text_anchor=anchor,fill='#172e46').text=t
+        key=g.get('id')+'-label-'+str(len(g))
+        require(key not in ids,'duplicate label id')
+        ids[key]=dict(source=g.get('data-source'),text=t,parent=g.get('id'))
+        add(g,'text',id=key,x=x,y=y,font_size=fs,font_family=s.get('font','DejaVu Sans'),text_anchor=anchor,fill='#172e46').text=t
     ports={}
     for n in s.get('regions',[])+s['nodes']:
         g=group(n)
@@ -40,9 +70,24 @@ def render(s,out):
         require(a>0 and b>0 and x>=0 and y>=0 and x+a<=w and y+b<=h,n['id']+' bounds')
         u,v=x+a/2,y+b/2
         ports[n['id']]={'L':(x,v),'R':(x+a,v),'T':(u,y),'B':(u,y+b)}
+        for name,(side,t) in n.get('ports',{}).items():
+            require(name not in ports[n['id']],'reserved port')
+            ports[n['id']][name]={'L':(x,y+t*b),'R':(x+a,y+t*b),'T':(x+t*a,y),'B':(x+t*a,y+b)}[side]
+            if n.get('shape') in ('oval','meter'):
+                r=math.sqrt(max(0,1-(2*t-1)**2))
+                ports[n['id']][name]={'L':(u-a*r/2,y+t*b),'R':(u+a*r/2,y+t*b),'T':(x+t*a,v-b*r/2),'B':(x+t*a,v+b*r/2)}[side]
+        for name,(px,py) in n.get('anchors',{}).items():
+            require(x<=px<=x+a and y<=py<=y+b,'custom port outside device bounds')
+            ports[n['id']][name]=(px,py)
         style=dict(stroke=n.get('stroke','#146d70'),stroke_width=2,fill=n.get('fill','#e0f4f1'))
         shape=n.get('shape','box')
-        if shape=='oval': add(g,'ellipse',cx=u,cy=v,rx=a/2,ry=b/2,**style)
+        if shape=='vessel':
+            add(g,'rect',x=x,y=y,width=a,height=b,rx=18,**style)
+            add(g,'path',d=f'M{x} {y+23} Q{u} {y+42} {x+a} {y+23}',fill='none',stroke=style['stroke'],stroke_width=2)
+        elif shape=='meter':
+            add(g,'ellipse',cx=u,cy=v,rx=a/2,ry=b/2,**style)
+            add(g,'path',d=f'M{u-22} {v-15} Q{u} {v-44} {u+22} {v-15} M{u} {v-15} l12 -11',fill='none',stroke=style['stroke'],stroke_width=2)
+        elif shape=='oval': add(g,'ellipse',cx=u,cy=v,rx=a/2,ry=b/2,**style)
         elif shape=='box': add(g,'rect',x=x,y=y,width=a,height=b,rx=n.get('radius',9),**style)
         elif shape=='path': add(g,'path',d=n['d'],**style)
         else: require(shape=='text',shape)
@@ -60,7 +105,7 @@ def render(s,out):
         kind=e['kind']
         require(kind in ('flow','inhibit','bind','association','line'),kind)
         line=add(g,'polyline',points=' '.join(f'{x},{y}' for x,y in pts),fill='none',stroke=color,stroke_width=3,stroke_linejoin='round')
-        if e.get('uncertain') or kind=='association': line.set('stroke-dasharray','7 5')
+        if pattern(e): line.set('stroke-dasharray',pattern(e))
         x,y=end
         dx,dy=x-pts[-2][0],y-pts[-2][1]
         require(math.hypot(dx,dy)>13,'short terminal segment')
@@ -68,6 +113,26 @@ def render(s,out):
         if kind=='flow': add(g,'path',d='M0 0 L-13 -6 L-13 6 Z',fill=color,transform=turn)
         if kind=='inhibit': add(g,'path',d='M-2 -10 L-2 10',stroke=color,stroke_width=4,transform=turn)
         if 'label' in e: caption(g,e['label'],*e['at'],e.get('fs',16))
+    styles={}
+    for e in s['edges']:
+        key=e.get('medium',e.get('effect'))
+        style=(e.get('stroke','#354862'),e['kind'],pattern(e))
+        if e.get('uncertain'): key='uncertain'
+        require(key not in styles or styles[key]==style,'inconsistent legend '+str(key))
+        styles[key]=style
+    if styles:
+        pitch=(w-48)/len(styles)
+        require(pitch>=130 and all(n['box'][1]+n['box'][3]<=h-60 for n in s['nodes']+s.get('regions',[])),'allow footer for legend')
+        for j,(key,(col,kind,dash)) in enumerate(styles.items()):
+            x,y=26+pitch*j,h-31
+            name=s.get('legend',{}).get(key,key)
+            if key=='uncertain': name='? hypothesis'
+            g=group(dict(id='legend-'+str(j),source='encoding '+str(key),label=name,stroke=col,kind=kind,dash=dash))
+            sym=add(g,'path',d=f'M{x} {y} h42',stroke=col,stroke_width=3,fill='none')
+            if dash:sym.set('stroke-dasharray',dash)
+            if kind=='flow':add(g,'path',d=f'M{x+42} {y} l-11 -5 v10 Z',fill=col)
+            if kind=='inhibit':add(g,'path',d=f'M{x+42} {y-9} v18',stroke=col,stroke_width=4)
+            caption(g,name,x+53,y+5,16,'start')
     ElementTree(root).write(out,encoding='utf-8',xml_declaration=True)
     out.with_suffix('.map.json').write_text(json.dumps(ids,ensure_ascii=False,indent=2),encoding='utf8')
 

@@ -1,5 +1,5 @@
 """python chart.py data.csv style.json plot.svg"""
-import csv,json,math,sys
+import csv,json,math,sys,hashlib
 from pathlib import Path
 import matplotlib as mpl
 mpl.use('Agg')
@@ -34,6 +34,7 @@ def chart(csvfile,c,out):
             if mode=='bar' and (x in xs or c['group_width']<=0): raise ValueError('duplicate or invalid bar position')
             xs.append(x)
             if r['y'].strip() in ('','NA'):
+                if any(r.get(k,'').strip() not in ('','NA') for k in ('low','high','error')):raise ValueError('interval without value')
                 ys.append(math.nan)
                 log[key]['omitted']='missing'
                 continue
@@ -50,9 +51,18 @@ def chart(csvfile,c,out):
                 mark,=ax.plot(x,y,marker='os^DvP'[k%6],linestyle='none',ms=7,color=color,label=label)
             mark.set_gid(key)
             log[key]['plotted']=[x,y]
-            if r.get('error','').strip():
+            lo,hi=[r.get(k,'').strip() for k in ('low','high')]
+            if lo or hi:
+                if not (lo and hi and c.get('error_type')) or r.get('error','').strip(): raise ValueError('ambiguous interval')
+                low,high=float(lo),float(hi)
+                if not (math.isfinite(low) and math.isfinite(high) and low<=y<=high): raise ValueError('interval bounds')
+                e=ax.errorbar(x,y,[[y-low],[high-y]],fmt='none',ecolor=color,capsize=3)
+                e.lines[2][0].set_gid(key+'-error')
+                log[key]['endpoints']=[low,high]
+            elif r.get('error','').strip():
                 err=float(r['error'])
                 if not c.get('error_type') or not math.isfinite(err) or err<0: raise ValueError('error definition')
+                log[key]['endpoints']=[y-err,y+err]
                 e=ax.errorbar(x,y,err,fmt='none',ecolor=color,capsize=3)
                 e.lines[2][0].set_gid(key+'-error')
         if first: raise ValueError('empty series '+name)
@@ -64,7 +74,11 @@ def chart(csvfile,c,out):
     ax.set_axisbelow(True)
     ax.legend(frameon=False,title=c.get('error_type'))
     for ext in ('.svg','.pdf','.png'): fig.savefig(out.with_suffix(ext),dpi=c['dpi'])
-    out.with_suffix('.map.json').write_text(json.dumps(dict(style=c,rows=log),ensure_ascii=False,indent=2),encoding='utf8')
+    from xml.etree.ElementTree import parse
+    ids={node.get('id') for node in parse(out.with_suffix('.svg')).iter()}
+    for key,row in log.items():
+        if (key in ids)!=('plotted' in row) or (key+'-error' in ids)!=('endpoints' in row): raise ValueError('SVG mismatch '+key)
+    out.with_suffix('.map.json').write_text(json.dumps(dict(style=c,rows=log,input_sha256=hashlib.sha256(csvfile.read_bytes()).hexdigest()),ensure_ascii=False,indent=2),encoding='utf8')
     plt.close(fig)
 
 if __name__=='__main__':

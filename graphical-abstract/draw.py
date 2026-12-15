@@ -13,6 +13,19 @@ def render(s,out):
     require({'question','method','evidence','conclusion'}<={n.get('role') for n in s['nodes']},'incomplete story')
     for n in s['nodes']:
         require(n['label'].strip(),'empty story content')
+    for k,n in enumerate(s['nodes']):
+        x,y,a,b=n['box']
+        for other in s['nodes'][:k]:
+            u,v,c,d=other['box']
+            if min(x+a,u+c)>max(x,u) and min(y+b,v+d)>max(y,v):
+                require(n.get('overlap_reason') or other.get('overlap_reason'),'overlap '+n['id']+' '+other['id'])
+    for e in s['edges']:
+        require(e['start']!=e['end'],'coincident endpoints')
+
+    for n in s['nodes']:
+        if 'bars' in n:
+            require(n['box'][2]>100 and len(n['bars'])*24+14<=n['box'][3] and all(math.isfinite(v) for v in n['bars']),'unreadable bar geometry')
+            require('values_by_label' in n and dict(zip(n['labels'],n['bars']))==n['values_by_label'] and len(set(n['labels']))==len(n['labels']),'label and value mismatch')
     w,h=s['size']
     root=Element('svg',xmlns='http://www.w3.org/2000/svg',width=str(w),height=str(h),viewBox=f'0 0 {w} {h}')
     add(root,'title').text=s['title']
@@ -27,7 +40,10 @@ def render(s,out):
         return g
     def caption(g,t,x,y,fs,anchor='middle'):
         require(0<=x<=w and 0<=y<=h,'label outside canvas')
-        add(g,'text',x=x,y=y,font_size=fs,font_family=s.get('font','DejaVu Sans'),text_anchor=anchor,fill='#172e46').text=t
+        key=g.get('id')+'-label-'+str(len(g))
+        require(key not in ids,'duplicate label id')
+        ids[key]=dict(source=g.get('data-source'),text=t,parent=g.get('id'))
+        add(g,'text',id=key,x=x,y=y,font_size=fs,font_family=s.get('font','DejaVu Sans'),text_anchor=anchor,fill='#172e46').text=t
     ports={}
     for n in s.get('regions',[])+s['nodes']:
         g=group(n)
@@ -65,6 +81,7 @@ def render(s,out):
         kind=e['kind']
         require(kind in ('flow','inhibit','bind','association','line'),kind)
         line=add(g,'polyline',points=' '.join(f'{x},{y}' for x,y in pts),fill='none',stroke=color,stroke_width=3,stroke_linejoin='round')
+        if e.get('dash'): line.set('stroke-dasharray',e['dash'])
         if e.get('uncertain') or kind=='association': line.set('stroke-dasharray','7 5')
         x,y=end
         dx,dy=x-pts[-2][0],y-pts[-2][1]

@@ -13,7 +13,7 @@
       "slots": {
         "0": "Two readings under the same condition"
       },
-      "notes": "Compare A with B. Is this reproducible?",
+      "notes": "Synthetic table 1 shows 4 V for A and 3 V for B. One reading per group leaves the uncertainty unknown.",
       "required_assets": [
         "Synthetic table 1"
       ],
@@ -36,7 +36,8 @@
             "unit": "V"
           }
         }
-      ]
+      ],
+      "panel": "table 1"
     },
     {
       "claim": "No uncertainty estimate",

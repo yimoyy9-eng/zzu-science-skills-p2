@@ -50,13 +50,18 @@
             "notes"
           ]
         }
+      ],
+      "allowed_ids": [
+        2,
+        3
       ]
     },
     {
       "page": 2,
       "seconds": 12,
       "source": "Synthetic page 2",
-      "claim": "Scope unchanged"
+      "claim": "Scope unchanged",
+      "allowed_ids": []
     }
   ]
 }
